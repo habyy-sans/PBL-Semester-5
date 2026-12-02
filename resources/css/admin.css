@@ -59,10 +59,6 @@
 
 /* ---------- SHELL & MOBILE DRAWER ---------- */
 
-[x-cloak] {
-    display: none !important;
-}
-
 .top-header {
     gap: 12px;
 }
@@ -276,12 +272,6 @@
 .admin-btn-danger:disabled {
     opacity: 0.55;
     cursor: not-allowed;
-}
-
-.admin-header-actions {
-    display: flex;
-    align-items: center;
-    gap: 8px;
 }
 
 /* ---------- BREADCRUMB BAR ---------- */

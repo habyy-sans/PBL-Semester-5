@@ -3,8 +3,7 @@
    View: resources/views/dc/... (halaman bahan baku)
    Semua selector diawali .bahan-baku-page supaya tidak
    mempengaruhi halaman lain.
-   Dimuat SEBELUM ui-refinement.css di app.css, sehingga skala
-   tipografi global (--fs-*, --fw-*) tetap berlaku.
+   Dimuat SETELAH ui-refinement.css di app.css.
 ========================================================= */
 
 .bahan-baku-page {
