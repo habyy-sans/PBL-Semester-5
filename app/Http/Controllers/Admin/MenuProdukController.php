@@ -4,10 +4,13 @@ namespace App\Http\Controllers\Admin;
 
 use App\Models\KategoriMenu;
 use App\Models\MenuProduk;
+use App\Models\VarianMenu;
 use App\Services\AdminMasterSyncService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 
@@ -16,6 +19,9 @@ class MenuProdukController extends MasterDataController
     public function __construct(
         private readonly AdminMasterSyncService $sync,
     ) {}
+
+    /** Path gambar lama yang harus dihapus setelah update berhasil. */
+    private ?string $oldImagePath = null;
 
     protected string $modelClass = MenuProduk::class;
 
@@ -55,6 +61,14 @@ class MenuProdukController extends MasterDataController
             'help' => 'Harga jual standar sebelum ditambah selisih harga varian.',
         ],
         [
+            'name' => 'gambar',
+            'label' => 'Gambar menu',
+            'type' => 'image',
+            'required' => false,
+            'virtual' => true,
+            'help' => 'Format JPG, PNG, atau WebP, maksimal 2 MB. Boleh dikosongkan.',
+        ],
+        [
             'name' => 'buat_varian_default',
             'label' => 'Buat varian default "Regular" secara otomatis',
             'type' => 'checkbox',
@@ -66,6 +80,7 @@ class MenuProdukController extends MasterDataController
     ];
 
     protected array $columns = [
+        ['label' => 'Gambar', 'field' => 'gambar_url', 'format' => 'thumb'],
         ['label' => 'Menu Produk', 'field' => 'nama_menu', 'sort' => 'nama_menu'],
         ['label' => 'Kategori', 'field' => 'kategori.nama_kategori'],
         ['label' => 'Harga Dasar', 'field' => 'harga_jual', 'format' => 'currency', 'align' => 'right', 'sort' => 'harga_jual'],
@@ -106,25 +121,76 @@ class MenuProdukController extends MasterDataController
 
     protected function extraFormData(?Model $record = null): array
     {
-        if ($record !== null) {
+        if ($record === null) {
+            return [
+                'recipeIngredients' => $this->sync->ingredientCatalogPayload(),
+            ];
+        }
+
+        /** @var MenuProduk $record */
+        $varian = $this->defaultVariant($record);
+
+        // Menu tanpa varian belum punya tempat untuk resep, jadi bagian resep tidak ditampilkan.
+        if ($varian === null) {
             return [];
         }
 
         return [
             'recipeIngredients' => $this->sync->ingredientCatalogPayload(),
+            'recipeVariantName' => $varian->nama_varian,
+            'existingRecipeRows' => $varian->resep
+                ->map(fn ($resep): array => [
+                    'bahan_id' => (string) $resep->bahan_id,
+                    'jumlah_bahan' => rtrim(rtrim(number_format((float) $resep->jumlah_bahan, 3, '.', ''), '0'), '.'),
+                ])
+                ->values()
+                ->all(),
         ];
+    }
+
+    /**
+     * Varian pertama menu memegang resep (sama seperti yang dibaca kasir POS).
+     */
+    private function defaultVariant(MenuProduk $menu): ?VarianMenu
+    {
+        return $menu->varian()->with('resep')->orderBy('varian_id')->first();
     }
 
     protected function validatedData(Request $request, ?Model $record = null): array
     {
         $validated = parent::validatedData($request, $record);
 
-        if ($record !== null || ! ($validated['buat_varian_default'] ?? false)) {
-            $validated['recipe_items'] = [];
+        $request->validate(
+            ['gambar' => ['nullable', 'file', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048']],
+            [
+                'gambar.uploaded' => 'Gambar gagal diunggah. Pastikan ukurannya tidak lebih dari 2 MB.',
+                'gambar.image' => 'File harus berupa gambar.',
+                'gambar.mimes' => 'Format gambar harus JPG, PNG, atau WebP.',
+                'gambar.max' => 'Ukuran gambar maksimal 2 MB.',
+            ],
+            ['gambar' => 'gambar menu'],
+        );
 
-            return $validated;
+        $validated['gambar_file'] = $request->file('gambar');
+        $validated['hapus_gambar'] = $request->boolean('hapus_gambar');
+
+        if ($record === null) {
+            $wantsRecipe = (bool) ($validated['buat_varian_default'] ?? false);
+        } else {
+            /** @var MenuProduk $record */
+            $wantsRecipe = $this->defaultVariant($record) !== null;
         }
 
+        $validated['recipe_items'] = $wantsRecipe ? $this->validatedRecipeItems($request) : [];
+
+        return $validated;
+    }
+
+    /**
+     * @return array<int, array{bahan_id: string, jumlah_bahan: string}>
+     */
+    private function validatedRecipeItems(Request $request): array
+    {
         $rawItems = $request->input('recipe_items', []);
         $nonEmptyRows = [];
 
@@ -147,9 +213,7 @@ class MenuProdukController extends MasterDataController
         }
 
         if ($nonEmptyRows === []) {
-            $validated['recipe_items'] = [];
-
-            return $validated;
+            return [];
         }
 
         $recipeData = Validator::make(
@@ -167,9 +231,50 @@ class MenuProdukController extends MasterDataController
             ],
         )->validate();
 
-        $validated['recipe_items'] = array_values($recipeData['recipe_items']);
+        return array_values($recipeData['recipe_items']);
+    }
 
-        return $validated;
+    protected function persistableData(array $validated, ?Model $record = null): array
+    {
+        $data = parent::persistableData($validated, $record);
+        $file = $validated['gambar_file'] ?? null;
+
+        if ($file instanceof UploadedFile) {
+            $data['gambar'] = $file->store('menu-produk', 'public');
+            $this->oldImagePath = $record?->gambar;
+        } elseif ($record !== null && ($validated['hapus_gambar'] ?? false) && $record->gambar) {
+            $data['gambar'] = null;
+            $this->oldImagePath = $record->gambar;
+        }
+
+        return $data;
+    }
+
+    protected function afterUpdate(Model $record, array $validated): void
+    {
+        // Hapus file lama hanya setelah update database berhasil.
+        if ($this->oldImagePath) {
+            Storage::disk('public')->delete($this->oldImagePath);
+        }
+
+        $items = $validated['recipe_items'] ?? [];
+
+        if ($items !== []) {
+            /** @var MenuProduk $record */
+            $varian = $this->defaultVariant($record);
+
+            if ($varian !== null) {
+                $this->sync->syncRecipeForVariant($varian, $items);
+            }
+        }
+    }
+
+    protected function afterDelete(Model $model): void
+    {
+        /** @var MenuProduk $model */
+        if ($model->gambar) {
+            Storage::disk('public')->delete($model->gambar);
+        }
     }
 
     protected function afterStore(Model $record, Request $request, array $validated): ?RedirectResponse
