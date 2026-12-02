@@ -214,10 +214,6 @@
 
 @push('scripts')
 <script>
-    document.querySelectorAll('[data-auto-submit]').forEach((select) => {
-        select.addEventListener('change', () => select.form?.submit());
-    });
-
     const actionDialog = document.getElementById('user-action-dialog');
     const actionForm = document.getElementById('user-action-form');
     const actionMethod = document.getElementById('user-action-dialog-method');

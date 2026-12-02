@@ -217,16 +217,3 @@
     @endif
 </section>
 @endsection
-
-@push('scripts')
-<script>
-    document.querySelectorAll('[data-prevent-double-submit]').forEach((form) => {
-        form.addEventListener('submit', () => {
-            const btn = form.querySelector('button[type="submit"]');
-            if (btn) {
-                btn.disabled = true;
-            }
-        });
-    });
-</script>
-@endpush

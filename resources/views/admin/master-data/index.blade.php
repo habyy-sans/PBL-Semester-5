@@ -198,10 +198,6 @@
 
 @push('scripts')
 <script>
-    document.querySelectorAll('[data-auto-submit]').forEach((select) => {
-        select.addEventListener('change', () => select.form?.submit());
-    });
-
     const deleteDialog = document.getElementById('delete-dialog');
     const deleteForm = document.getElementById('delete-form');
     const deleteName = document.getElementById('delete-name');
