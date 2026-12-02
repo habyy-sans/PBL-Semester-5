@@ -1,4 +1,6 @@
 *.log
+*.lnk
+.routes.tmp
 .DS_Store
 .env
 .env.backup
