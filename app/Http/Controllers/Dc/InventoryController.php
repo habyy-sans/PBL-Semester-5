@@ -20,18 +20,23 @@ class InventoryController extends Controller
             ->orderBy('cabang_id')
             ->get();
 
+        $allBahan = BahanBaku::query()
+            ->orderBy('nama_bahan')
+            ->get();
+
+        $bahanById = $allBahan->keyBy('bahan_id');
+
         $stokMap = StokCabang::query()
-            ->with('bahan')
             ->get()
             ->groupBy('cabang_id');
 
-        $branches = $cabangList->map(function (Cabang $cabang) use ($stokMap) {
+        $branches = $cabangList->map(function (Cabang $cabang) use ($stokMap, $bahanById) {
             $rows = $stokMap
                 ->get($cabang->cabang_id, collect())
-                ->filter(fn ($stok) => $stok->bahan !== null)
-                ->sortBy(fn ($stok) => $stok->bahan->nama_bahan)
-                ->map(function ($stok) use ($cabang) {
-                    $bahan = $stok->bahan;
+                ->filter(fn ($stok) => $bahanById->has($stok->bahan_id))
+                ->sortBy(fn ($stok) => $bahanById->get($stok->bahan_id)->nama_bahan)
+                ->map(function ($stok) use ($cabang, $bahanById) {
+                    $bahan = $bahanById->get($stok->bahan_id);
 
                     return [
                         'key' => $cabang->cabang_id.'|'.$bahan->bahan_id,
@@ -57,9 +62,7 @@ class InventoryController extends Controller
             ];
         })->values()->all();
 
-        $bahanList = BahanBaku::query()
-            ->orderBy('nama_bahan')
-            ->get(['bahan_id', 'nama_bahan'])
+        $bahanList = $allBahan
             ->map(fn (BahanBaku $bahan) => [
                 'id' => (string) $bahan->bahan_id,
                 'name' => $bahan->nama_bahan,

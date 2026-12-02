@@ -74,20 +74,16 @@ class MutationController extends Controller
         }
 
         // Statistik dihitung dari data yang sesuai filter.
+        $countsByType = (clone $query)
+            ->selectRaw('jenis_mutasi, COUNT(*) AS total')
+            ->groupBy('jenis_mutasi')
+            ->pluck('total', 'jenis_mutasi');
+
         $summary = [
-            'total' => (clone $query)->count(),
-
-            'penerimaan' => (clone $query)
-                ->where('jenis_mutasi', 'penerimaan_dc')
-                ->count(),
-
-            'pengiriman' => (clone $query)
-                ->where('jenis_mutasi', 'pengiriman_dc')
-                ->count(),
-
-            'pembatalan' => (clone $query)
-                ->where('jenis_mutasi', 'pembatalan_pengiriman_dc')
-                ->count(),
+            'total' => (int) $countsByType->sum(),
+            'penerimaan' => (int) ($countsByType['penerimaan_dc'] ?? 0),
+            'pengiriman' => (int) ($countsByType['pengiriman_dc'] ?? 0),
+            'pembatalan' => (int) ($countsByType['pembatalan_pengiriman_dc'] ?? 0),
         ];
 
         $mutations = $query

@@ -8,7 +8,6 @@ use App\Models\Cabang;
 use App\Models\DetailSuratJalan;
 use App\Models\DraftInstruksi;
 use App\Models\StokDc;
-use App\Models\SuratJalan;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -80,20 +79,14 @@ class OrderController extends Controller
             ->map(fn ($qty) => (float) $qty)
             ->all();
 
-        // Riwayat Surat Jalan hanya dari DC yang sedang login.
-        $sjByDraft = SuratJalan::query()
-            ->where('dc_id', $dcId)
-            ->with('detail.detailDraft')
-            ->orderBy('surat_jalan_id')
-            ->get()
-            ->groupBy(function ($sj) {
-                $firstDetail = $sj->detail->first(
-                    fn ($detail) => $detail->detail_draft_id !== null
-                );
-
-                return $firstDetail?->detailDraft?->draft_id;
-            })
-            ->filter(fn ($group, $draftId) => $draftId !== null);
+        // Riwayat Surat Jalan terbaru hanya dari DC yang sedang login.
+        $latestSjByDraft = DetailSuratJalan::query()
+            ->join('surat_jalan', 'surat_jalan.surat_jalan_id', '=', 'detail_surat_jalan.surat_jalan_id')
+            ->join('detail_draft_instruksi', 'detail_draft_instruksi.detail_draft_id', '=', 'detail_surat_jalan.detail_draft_id')
+            ->where('surat_jalan.dc_id', $dcId)
+            ->selectRaw('detail_draft_instruksi.draft_id, MAX(surat_jalan.surat_jalan_id) AS latest_sj_id')
+            ->groupBy('detail_draft_instruksi.draft_id')
+            ->pluck('latest_sj_id', 'draft_id');
 
         $orders = DraftInstruksi::query()
             ->whereIn('status', [
@@ -101,11 +94,11 @@ class OrderController extends Controller
                 'diproses',
                 'selesai',
             ])
-            ->with(['detail.bahan'])
+            ->with('detail')
             ->orderByDesc('draft_id')
             ->get()
             ->map(function ($draft) use (
-                $sjByDraft,
+                $latestSjByDraft,
                 $sentByDetail,
                 $dcStock
             ) {
@@ -136,12 +129,7 @@ class OrderController extends Controller
                     }
                 )->values()->all();
 
-                $sjList = $sjByDraft->get(
-                    $draft->draft_id,
-                    collect()
-                );
-
-                $latestSj = $sjList->last();
+                $latestSjId = $latestSjByDraft->get($draft->draft_id);
 
                 $status = match ($draft->status) {
                     'disetujui' => 'baru',
@@ -158,8 +146,8 @@ class OrderController extends Controller
                     )?->format('d M Y') ?? '-',
                     'store' => (string) $draft->cabang_id,
                     'status' => $status,
-                    'shipment' => $latestSj
-                        ? sprintf('#SJ-%03d', $latestSj->surat_jalan_id)
+                    'shipment' => $latestSjId
+                        ? sprintf('#SJ-%03d', (int) $latestSjId)
                         : null,
                     'lines' => $lines,
                 ];

@@ -48,7 +48,6 @@ class RestockController extends Controller
                     'disetujui',
                     'diproses',
                 ])
-                ->with('detail')
                 ->orderByDesc('draft_id')
                 ->first();
 
@@ -88,6 +87,8 @@ class RestockController extends Controller
             ]);
 
             // Buat detail draft dalam satuan dasar.
+            $insertedCount = 0;
+
             foreach ($lowStocks as $stock) {
                 $bahan = $stock->bahan;
 
@@ -130,10 +131,11 @@ class RestockController extends Controller
                     'bahan_id' => $stock->bahan_id,
                     'qty_diminta' => $jumlahPesanan,
                 ]);
+                $insertedCount++;
             }
 
             // Pastikan draft mempunyai detail.
-            if (! $draft->detail()->exists()) {
+            if ($insertedCount === 0) {
                 $draft->delete();
 
                 return response()->json([
@@ -143,7 +145,7 @@ class RestockController extends Controller
                 ]);
             }
             // Beri tahu Manager cabang bahwa ada draft yang perlu direview dan disetujui.
-            $this->notifications->approvalNeeded($draft, $draft->detail()->count());
+            $this->notifications->approvalNeeded($draft, $insertedCount);
 
             return response()->json([
                 'created' => true,
@@ -209,7 +211,7 @@ class RestockController extends Controller
 
         $orders = DraftInstruksi::query()
             ->where('cabang_id', $user->cabang_id)
-            ->with(['detail.bahan', 'cabang'])
+            ->with('detail.bahan')
             ->orderByDesc('draft_id')
             ->get()
             ->map(function ($d) {
@@ -279,9 +281,14 @@ class RestockController extends Controller
                 ->pluck('bahan_id')
                 ->all();
 
+            $bahanMap = BahanBaku::query()
+                ->whereIn('bahan_id', $bahanIds)
+                ->get()
+                ->keyBy('bahan_id');
+
             foreach ($data['items'] as $item) {
-                $bahan = BahanBaku::query()
-                    ->findOrFail($item['bahan_id']);
+                $bahan = $bahanMap->get((int) $item['bahan_id']);
+                abort_if($bahan === null, 404);
 
                 $this->validateOrderQuantity(
                     $bahan,
@@ -407,9 +414,14 @@ class RestockController extends Controller
                     ->pluck('bahan_id')
                     ->all();
 
+                $bahanMap = BahanBaku::query()
+                    ->whereIn('bahan_id', $bahanIds)
+                    ->get()
+                    ->keyBy('bahan_id');
+
                 foreach ($data['items'] as $item) {
-                    $bahan = BahanBaku::query()
-                        ->findOrFail($item['bahan_id']);
+                    $bahan = $bahanMap->get((int) $item['bahan_id']);
+                    abort_if($bahan === null, 404);
 
                     $this->validateOrderQuantity(
                         $bahan,
@@ -454,9 +466,14 @@ class RestockController extends Controller
                     'tanggal_persetujuan' => now(),
                 ]);
 
+                $bahanMap = BahanBaku::query()
+                    ->whereIn('bahan_id', collect($data['items'])->pluck('bahan_id')->all())
+                    ->get()
+                    ->keyBy('bahan_id');
+
                 foreach ($data['items'] as $item) {
-                    $bahan = BahanBaku::query()
-                        ->findOrFail($item['bahan_id']);
+                    $bahan = $bahanMap->get((int) $item['bahan_id']);
+                    abort_if($bahan === null, 404);
 
                     $this->validateOrderQuantity(
                         $bahan,

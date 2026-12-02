@@ -241,12 +241,16 @@ class WasteController extends Controller
             ->limit(500)
             ->get();
 
-        $movements = StockMovement::query()
-            ->where('cabang_id', $user->cabang_id)
-            ->where('jenis_mutasi', 'waste')
-            ->whereIn('kelompok_id', $logs->pluck('kelompok_id')->filter()->unique()->values()->all())
-            ->get()
-            ->keyBy(fn ($m) => $m->kelompok_id.'|'.$m->bahan_id);
+        $kelompokIds = $logs->pluck('kelompok_id')->filter()->unique()->values()->all();
+
+        $movements = $kelompokIds === []
+            ? collect()
+            : StockMovement::query()
+                ->where('cabang_id', $user->cabang_id)
+                ->where('jenis_mutasi', 'waste')
+                ->whereIn('kelompok_id', $kelompokIds)
+                ->get()
+                ->keyBy(fn ($m) => $m->kelompok_id.'|'.$m->bahan_id);
 
         return $logs
             ->groupBy(fn (WasteLog $log) => $log->kelompok_id ?? 'x'.$log->waste_id)

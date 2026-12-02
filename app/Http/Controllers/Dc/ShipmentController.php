@@ -177,7 +177,23 @@ class ShipmentController extends Controller
                 ->groupBy('detail_draft_id')
                 ->pluck('total_dikirim', 'detail_draft_id');
 
+            $requestedBahanIds = $requestedItems
+                ->pluck('bahan_id')
+                ->map(fn ($id): int => (int) $id)
+                ->unique()
+                ->values()
+                ->all();
+
+            $stockMap = StokDc::query()
+                ->where('dc_id', $user->dc_id)
+                ->whereIn('bahan_id', $requestedBahanIds)
+                ->orderBy('bahan_id')
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('bahan_id');
+
             $validatedLines = [];
+            $sentByDetailThisRequest = [];
 
             foreach ($requestedItems as $item) {
                 $detailDraft = $draftDetails->get(
@@ -219,12 +235,7 @@ class ShipmentController extends Controller
                     $partialShipment = true;
                 }
 
-                // Kunci stok DC untuk mencegah pengurangan bersamaan.
-                $stock = StokDc::query()
-                    ->where('dc_id', $user->dc_id)
-                    ->where('bahan_id', $item['bahan_id'])
-                    ->lockForUpdate()
-                    ->first();
+                $stock = $stockMap->get((int) $item['bahan_id']);
 
                 if (! $stock) {
                     throw ValidationException::withMessages([
@@ -246,6 +257,9 @@ class ShipmentController extends Controller
                     'qty' => $quantity,
                     'stock' => $stock,
                 ];
+
+                $sentByDetailThisRequest[$detailDraft->detail_draft_id] =
+                    ($sentByDetailThisRequest[$detailDraft->detail_draft_id] ?? 0.0) + $quantity;
             }
 
             // Hitung sisa seluruh detail setelah pengiriman ini.
@@ -256,9 +270,7 @@ class ShipmentController extends Controller
                     $previouslySent[$detailDraftId] ?? 0
                 );
 
-                $currentSent = collect($validatedLines)
-                    ->where('detail_draft_id', $detailDraftId)
-                    ->sum('qty');
+                $currentSent = (float) ($sentByDetailThisRequest[$detailDraftId] ?? 0.0);
 
                 $remaining = max(
                     0,
@@ -430,6 +442,7 @@ class ShipmentController extends Controller
 
             // Ambil dan kunci seluruh detail Surat Jalan.
             $details = DetailSuratJalan::query()
+                ->with('detailDraft')
                 ->where('surat_jalan_id', $sj->surat_jalan_id)
                 ->orderBy('bahan_id')
                 ->lockForUpdate()
@@ -474,13 +487,17 @@ class ShipmentController extends Controller
                     fn ($line) => (float) $line->qty_dikirim
                 ));
 
+            $stockMap = StokDc::query()
+                ->where('dc_id', $user->dc_id)
+                ->whereIn('bahan_id', $quantities->keys()->all())
+                ->orderBy('bahan_id')
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('bahan_id');
+
             foreach ($quantities as $bahanId => $quantity) {
 
-                $stock = StokDc::query()
-                    ->where('dc_id', $user->dc_id)
-                    ->where('bahan_id', $bahanId)
-                    ->lockForUpdate()
-                    ->first();
+                $stock = $stockMap->get($bahanId);
 
                 if (! $stock) {
                     throw ValidationException::withMessages([
@@ -514,8 +531,8 @@ class ShipmentController extends Controller
             $sj->save();
 
             // Hitung ulang pemenuhan draft setelah Surat Jalan dibatalkan.
-            $draftDetailIds = $draft->detail()
-                ->pluck('detail_draft_id');
+            $draftDetails = $draft->detail()->get();
+            $draftDetailIds = $draftDetails->pluck('detail_draft_id');
 
             $sentTotals = DetailSuratJalan::query()
                 ->whereIn('detail_draft_id', $draftDetailIds)
@@ -527,8 +544,6 @@ class ShipmentController extends Controller
                 ->selectRaw('SUM(qty_dikirim) AS total_dikirim')
                 ->groupBy('detail_draft_id')
                 ->pluck('total_dikirim', 'detail_draft_id');
-
-            $draftDetails = $draft->detail()->get();
 
             $anySent = false;
             $allFulfilled = true;

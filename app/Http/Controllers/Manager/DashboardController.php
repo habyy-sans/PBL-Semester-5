@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Manager;
 
 use App\Http\Controllers\Controller;
-use App\Models\Cabang;
 use App\Models\DraftInstruksi;
 use App\Models\NotifikasiAlert;
 use App\Models\StockMovement;
@@ -31,9 +30,8 @@ class DashboardController extends Controller
     {
         $user = $request->user();
         $cabangId = (int) $user->cabang_id;
-        $cabang = Cabang::query()->find($cabangId);
 
-        $namaCabang = $cabang->nama_cabang ?? 'Cabang';
+        $namaCabang = $user->cabang?->nama_cabang ?? 'Cabang';
         $parts = explode(' · ', $namaCabang);
 
         return view('manager.dashboard.index', [
@@ -73,11 +71,11 @@ class DashboardController extends Controller
                 ->value('kelompok_id')
             : null;
 
-        $pendingDraft = DraftInstruksi::query()
+        $pendingDraftStats = DraftInstruksi::query()
             ->where('cabang_id', $cabangId)
             ->whereIn('status', ['menunggu_persetujuan', 'menunggu'])
-            ->orderByDesc('draft_id')
-            ->get();
+            ->selectRaw('COUNT(*) AS total, MAX(draft_id) AS latest_id')
+            ->first();
 
         $wasteAlerts = NotifikasiAlert::query()
             ->where('cabang_id', $cabangId)
@@ -101,10 +99,10 @@ class DashboardController extends Controller
         return view('manager.alert.index', [
             'items' => $this->catalog->items($cabangId),
             'mutations' => $this->mutations($cabangId),
-            'draftNo' => $pendingDraft->first()
-                ? sprintf('#RS-%04d', $pendingDraft->first()->draft_id)
+            'draftNo' => $pendingDraftStats?->latest_id !== null
+                ? sprintf('#RS-%04d', (int) $pendingDraftStats->latest_id)
                 : null,
-            'draftCount' => $pendingDraft->count(),
+            'draftCount' => (int) ($pendingDraftStats?->total ?? 0),
             'wasteAlerts' => $wasteAlerts,
             'focusStockKey' => $focusStockKey,
             'focusWasteGroup' => $focusWasteGroup,

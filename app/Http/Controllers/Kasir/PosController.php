@@ -122,6 +122,7 @@ class PosController extends Controller
     public function cancel(Request $request, int $id): JsonResponse
     {
         $transaksi = TransaksiPenjualan::query()
+            ->with('pembayaran')
             ->where('cabang_id', $request->user()->cabang_id)
             ->findOrFail($id);
 

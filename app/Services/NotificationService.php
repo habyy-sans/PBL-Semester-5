@@ -243,8 +243,18 @@ class NotificationService
         $min = $this->num($minimum);
         $need = $this->num($minimum - $quantity);
 
+        $branchRecipients = Pengguna::query()
+            ->where('cabang_id', $cabangId)
+            ->where('status', 'aktif')
+            ->whereIn('role', [
+                config('menu.roles.manager.db'),
+                config('menu.roles.ic.db'),
+            ])
+            ->get()
+            ->groupBy('role_key');
+
         $sent = $this->send(
-            $this->recipients('manager', $cabangId),
+            $branchRecipients->get('manager', collect()),
             'restock',
             "Alert restock: {$name}",
             "Stok {$name} di {$branch} tinggal {$now} {$unit}, di bawah batas minimum {$min} {$unit}. Kebutuhan restock minimal {$need} {$unit}.",
@@ -255,7 +265,7 @@ class NotificationService
         );
 
         $sent += $this->send(
-            $this->recipients('ic', $cabangId),
+            $branchRecipients->get('ic', collect()),
             'stok_menipis',
             "Stok menipis: {$name}",
             "Stok {$name} tinggal {$now} {$unit}, di bawah batas minimum {$min} {$unit}.",
@@ -275,7 +285,7 @@ class NotificationService
      */
     public function wasteReported(string $kelompokId, int $wasteId, int $cabangId, array $lines, string $reason): int
     {
-        $branch = Cabang::query()->find($cabangId)?->nama_cabang ?? 'cabang';
+        $branch = Cabang::query()->whereKey($cabangId)->value('nama_cabang') ?? 'cabang';
 
         $rest = count($lines) - 3;
         $summary = implode(', ', array_slice($lines, 0, 3)).($rest > 0 ? " (+{$rest} lainnya)" : '');

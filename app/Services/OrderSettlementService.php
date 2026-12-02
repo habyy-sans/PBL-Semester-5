@@ -62,13 +62,15 @@ class OrderSettlementService
             }
 
             // Kunci baris stok cabang terkait untuk pemotongan
-            $stokMap = StokCabang::query()
-                ->where('cabang_id', $transaksi->cabang_id)
-                ->whereIn('bahan_id', array_keys($usage))
-                ->orderBy('bahan_id')
-                ->lockForUpdate()
-                ->get()
-                ->keyBy('bahan_id');
+            $stokMap = $usage === []
+                ? collect()
+                : StokCabang::query()
+                    ->where('cabang_id', $transaksi->cabang_id)
+                    ->whereIn('bahan_id', array_keys($usage))
+                    ->orderBy('bahan_id')
+                    ->lockForUpdate()
+                    ->get()
+                    ->keyBy('bahan_id');
 
             // 1. Update status transaksi
             $transaksi->status = 'berhasil';
@@ -87,6 +89,8 @@ class OrderSettlementService
 
             // 3. Potong stok dan catat riwayat mutasi
             $cuts = [];
+            $movementRows = [];
+            $movementDate = $transaksi->tanggal ?? now();
 
             foreach ($usage as $bahanId => $amount) {
                 $stok = $stokMap->get($bahanId);
@@ -99,25 +103,38 @@ class OrderSettlementService
                 $stok->jumlah_stok = (float) $stok->jumlah_stok - $amount;
                 $stok->save();
 
-                StockMovement::query()->create([
+                $movementRows[] = [
                     'bahan_id' => $bahanId,
                     'cabang_id' => $transaksi->cabang_id,
+                    'dc_id' => null,
                     'jenis_mutasi' => 'penjualan',
                     'jumlah' => $amount,
                     'referensi_id' => $transaksi->transaksi_id,
-                    'tanggal' => $transaksi->tanggal ?? now(),
+                    'tanggal' => $movementDate,
                     'keterangan' => 'Penjualan · '.$transaksi->no_transaksi,
-                ]);
+                    'kelompok_id' => null,
+                ];
+
+                $bahan = $usageMeta[$bahanId] ?? null;
+                if ($bahan !== null) {
+                    $stok->setRelation('bahan', $bahan);
+                }
+                if ($transaksi->cabang !== null) {
+                    $stok->setRelation('cabang', $transaksi->cabang);
+                }
 
                 // Notifikasi batas stok minimum
                 $this->notifications->lowStock($stok, $wasLow, 'trx:'.$transaksi->transaksi_id);
 
-                $bahan = $usageMeta[$bahanId] ?? null;
                 $cuts[] = [
                     'name' => $bahan?->nama_bahan ?? "Bahan #{$bahanId}",
                     'amount' => $amount,
                     'unit' => $bahan?->satuan ?? 'unit',
                 ];
+            }
+
+            if ($movementRows !== []) {
+                StockMovement::query()->insert($movementRows);
             }
 
             return [
