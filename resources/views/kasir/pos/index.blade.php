@@ -5,13 +5,6 @@
 
 @section('content')
 
-@php
-    $user = auth()->user();
-    $cashierName = $user->nama_lengkap ?? 'Kasir';
-    $cashierInitial = strtoupper(mb_substr($cashierName, 0, 1));
-    $todayDateStr = \Carbon\Carbon::now()->locale('id')->isoFormat('dddd, D MMMM Y');
-@endphp
-
 @push('header_custom')
 <div class="header-clock-badge" 
      x-data="{ 
@@ -54,7 +47,6 @@
                     placeholder="Cari kopi, minuman, atau menu makanan..."
                     autocomplete="off"
                 >
-                {{-- <span class="pos-search-shortcut">⌘ K</span> --}}
             </div>
 
             <!-- CATEGORY CARDS (Sesuai Template Image 1) -->
@@ -207,7 +199,6 @@
     let keyword = '';
     let method = 'tunai';
     let cash = 0;
-    let orderType = 'Dine In';
 
     const $ = id => document.getElementById(id);
     const rp = n => 'Rp ' + Math.round(n).toLocaleString('id-ID');
@@ -553,15 +544,6 @@
         method = 'tunai';
         refresh();
 
-        const statPillB = document.querySelector('.pos-stat-pill b');
-        if (statPillB) {
-            const countMatch = statPillB.textContent.match(/\d+/);
-            if (countMatch) {
-                const newCount = parseInt(countMatch[0], 10) + 1;
-                statPillB.textContent = `${newCount} Pesanan Hari Ini`;
-            }
-        }
-
         // Next TRX no
         const currentNo = json.no || '#TRX-0000';
         const numPart = parseInt(currentNo.replace(/\D/g, ''), 10) || 0;
@@ -733,15 +715,6 @@
             category = catEl.dataset.cat;
             renderCategoryCards();
             renderGrid();
-            return;
-        }
-
-        // Tipe Pesanan (Dine In / Take Away / Online)
-        const typeEl = t.closest('[data-type]');
-        if (typeEl) {
-            orderType = typeEl.dataset.type;
-            document.querySelectorAll('#orderTypeBox button').forEach(b => b.classList.remove('active'));
-            typeEl.classList.add('active');
             return;
         }
 
@@ -938,20 +911,6 @@
 }
 @keyframes posSpinAnim {
     to { transform: rotate(360deg); }
-}
-.pos-date-badge {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-}
-
-.pos-time-separator {
-    opacity: 0.5;
-}
-
-.pos-realtime-clock {
-    font-variant-numeric: tabular-nums; /* Mencegah layout goyang saat angka detik berganti */
-    font-weight: 600;
 }
 
 .header-clock-badge {

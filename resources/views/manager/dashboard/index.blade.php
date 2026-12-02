@@ -6,7 +6,6 @@
 @section('content')
 
 @php
-    $branchName = $branchName ?? 'Cabang';
     $storeName = $storeName ?? 'Store';
 @endphp
 

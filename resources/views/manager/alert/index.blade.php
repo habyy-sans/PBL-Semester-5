@@ -153,8 +153,6 @@
         i.minimum_order_qty || 1
     );
 
-    const wasteDone = {};                // { idMutasi: true } = sudah dievaluasi
-
     // waktu alert restock = waktu mutasi terakhir (stok terakhir berubah)
     const latestMut = [...MUT].sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time))[0];
     const lastMut = latestMut ?? { date: new Date().toISOString().slice(0, 10), time: '00:00' };

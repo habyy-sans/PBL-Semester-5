@@ -142,21 +142,6 @@
                                     aria-invalid="{{ $hasError ? 'true' : 'false' }}"
                                     @required($field['required'] ?? false)
                                 >{{ $value }}</textarea>
-                            @elseif ($name === 'jumlah_bahan' && isset($bahanUnits))
-                                <div class="admin-input-with-unit">
-                                    <input
-                                        id="field-{{ $name }}"
-                                        type="number"
-                                        name="{{ $name }}"
-                                        value="{{ $value }}"
-                                        min="{{ $field['min'] ?? 0 }}"
-                                        @if (isset($field['max'])) max="{{ $field['max'] }}" @endif
-                                        step="{{ $field['step'] ?? 'any' }}"
-                                        aria-invalid="{{ $hasError ? 'true' : 'false' }}"
-                                        @required($field['required'] ?? false)
-                                    >
-                                    <span class="admin-unit-chip" id="resep-unit-preview">satuan</span>
-                                </div>
                             @else
                                 <input
                                     id="field-{{ $name }}"

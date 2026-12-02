@@ -3,10 +3,6 @@
 @section('title', 'Pesanan Masuk')
 @section('description', 'Pesanan yang sudah disetujui Manajer dan siap diproses.')
 
-@php
-    // Data dari OrderController@index (database), format sama dengan demo lama.
-@endphp
-
 @section('content')
 
 <section class="page active" x-data="orderPage()" @keydown.escape.window="confirming = false">
@@ -447,20 +443,6 @@
                 return found ? found.name : id;
             },
 
-
-            // "8 Botol (5.600 ml)" untuk barang berkemasan, "300 Pcs" untuk barang satuan
-            qtyText(line) {
-
-                const item = this.itemOf(line);
-
-                if (item.size > 1) {
-                    return this.format(line.qty) + ' ' + item.pack
-                        + ' (' + this.format(line.qty * item.size) + ' ' + item.unit + ')';
-                }
-
-                return this.format(line.qty) + ' ' + item.pack;
-            },
-
             quantityText(quantity, item) {
                 return this.format(quantity) + ' ' + (item.unit || 'Unit');
             },
@@ -578,12 +560,6 @@
 
                 return hasQty &&
                     (!this.partialShipment || this.catatan.trim().length > 0);
-            },
-
-            // Nomor Surat Jalan dibuat oleh server (tidak lagi dihitung di tampilan).
-            followingNo(no) {
-
-                return no;
             },
 
 

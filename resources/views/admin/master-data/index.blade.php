@@ -108,15 +108,13 @@
                                         ? route($column['linkRoute'], [$column['linkParam'] => $record->getKey()])
                                         : null;
                                 @endphp
-                                <td class="{{ $alignRight ? 'is-right' : '' }} {{ in_array($format, ['currency', 'count', 'unit_amount', 'moq'], true) ? 'tabular-nums' : '' }}">
+                                <td class="{{ $alignRight ? 'is-right' : '' }} {{ in_array($format, ['currency', 'count', 'moq'], true) ? 'tabular-nums' : '' }}">
                                     @if ($format === 'currency')
                                         Rp{{ number_format((float) $value, 0, ',', '.') }}
                                     @elseif ($format === 'package_info')
                                         {{ $fmtNum((float) $value) }} {{ $record->satuan }} / {{ $record->nama_kemasan }}
                                     @elseif ($format === 'moq')
                                         {{ number_format((int) ($value ?? 1), 0, ',', '.') }} {{ $record->nama_kemasan }}
-                                    @elseif ($format === 'unit_amount')
-                                        {{ $fmtNum((float) $value) }} {{ data_get($record, $column['unitField'] ?? '') }}
                                     @elseif ($format === 'action_link' && $linkUrl)
                                         <a class="admin-relation-link" href="{{ $linkUrl }}">
                                             <span>{{ $column['linkText'] ?? 'Lihat' }}</span>

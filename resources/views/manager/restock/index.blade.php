@@ -113,7 +113,6 @@
     };
 
     const CSRF  = document.querySelector('meta[name="csrf-token"]')?.content || '';
-    const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 
     const STATUS = {
         approval:   { label: 'Menunggu Approval',     cls: 'warning' },
@@ -145,14 +144,11 @@
 
     // ---------- STATE (diisi dari backend) ----------
     let ITEMS      = {};     // info bahan, kunci = bahan_id
-    let draftItems = [];     // usulan restock real-time (stok < minimum)
     let orders     = [];     // riwayat instruksi (draft_instruksi)
 
     let keyword  = '';
     let fStatus  = 'semua';
     let fSource  = 'semua';
-
-    let draftQty = {};       // jumlah kemasan per bahan pada draft otomatis
 
     // reorder manual (dialog)
     let mLines  = {};
@@ -161,24 +157,6 @@
     let mReason = REASONS[0];
     let mNote   = '';
     let deepLinkHandled = false;
-
-    // 3430 ml (isi 700) => "4 Kotak 630 ml"
-    const fmtStock = (item, amount) => {
-        if (!item) return String(amount);
-        const size = Number(item.isi_per_kemasan) || 1;
-        if (size <= 1) return `${amount.toLocaleString('id-ID')} ${item.satuan}`;
-        const p = Math.floor(amount / size);
-        const r = Math.round((amount - p * size) * 100) / 100;
-        return `${p.toLocaleString('id-ID')} ${item.nama_kemasan}` + (r ? ` ${r.toLocaleString('id-ID')} ${item.satuan}` : '');
-    };
-
-    const today = () => {
-        const d = new Date();
-        return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
-    };
-
-    // kebutuhan (satuan dasar) dibulatkan ke atas ke kemasan utuh
-    const suggestPacks = i => Math.max(1, Math.ceil(i.kebutuhan / (Number(i.isi_per_kemasan) || 1)));
 
     const orderCost = o =>
     o.items.reduce((s, l) => s + l.qty * l.harga_beli, 0);
@@ -219,9 +197,6 @@ async function loadData() {
     (json.manual_items || json.items).forEach(i => {
         ITEMS[String(i.bahan_id)] = i;
     });
-
-    // Daftar stok menipis tetap khusus untuk restock otomatis.
-    draftItems = json.items;
 
     // Daftar instruksi sepenuhnya berasal dari database.
     orders = json.orders || [];
