@@ -62,14 +62,14 @@ class MutationController extends Controller
         }
 
         if (! empty($filters['keyword'])) {
-            $keyword = $filters['keyword'];
+            $escaped = str_replace(
+                ['!', '%', '_'],
+                ['!!', '!%', '!_'],
+                mb_strtolower((string) $filters['keyword'])
+            );
 
-            $query->whereHas('bahan', function ($q) use ($keyword) {
-                $q->where(
-                    'nama_bahan',
-                    'ilike',
-                    "%{$keyword}%"
-                );
+            $query->whereHas('bahan', function ($q) use ($escaped): void {
+                $q->whereRaw("LOWER(nama_bahan) LIKE ? ESCAPE '!'", ["%{$escaped}%"]);
             });
         }
 
