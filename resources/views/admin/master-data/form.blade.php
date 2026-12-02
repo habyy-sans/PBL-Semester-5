@@ -6,6 +6,7 @@
 @section('content')
 @php
     $hasOptionalRecipe = isset($recipeIngredients);
+    $hasRecipeRepeater = $hasOptionalRecipe && $recipeIngredients !== [];
     $oldRecipeItems = old('recipe_items');
     $initialRecipeRows = [];
 
@@ -53,7 +54,7 @@
             method="POST"
             action="{{ $record ? route($routeName.'.update', $record->getKey()) : route($routeName.'.store') }}"
             data-prevent-double-submit
-            @if ($hasOptionalRecipe)
+            @if ($hasRecipeRepeater)
                 x-data="{
                     ...createRecipeState({
                         inputName: 'recipe_items',
@@ -64,6 +65,15 @@
                         initialRows: @js($initialRecipeRows),
                         serverErrors: @js($errors->getMessages()),
                     }),
+                }"
+            @elseif ($hasOptionalRecipe)
+                x-data="{
+                    isEnabled: @js($initialDefaultVariant),
+                    sellingPrice: @js($initialSellingPrice),
+                    validRows() { return []; },
+                    totalHpp() { return 0; },
+                    estimatedMargin() { return 0; },
+                    formatRupiah() { return 'Rp0'; },
                 }"
             @endif
         >

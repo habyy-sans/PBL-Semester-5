@@ -142,10 +142,22 @@ const PREV_DATE   = LATEST_DATE ? toKey(addDays(parseDate(LATEST_DATE), -1)) : n
 const todayDone = DONE.filter((t) => t.date === LATEST_DATE);
 const LAST_TIME = todayDone.reduce((max, t) => Math.max(max, toMinutes(t.time)), 0);
 
-const trxTotal = (t) => t.items.reduce((s, i) => s + MENUS[i.menu].price * i.qty, 0);
+const trxTotal = (t) => t.items.reduce((s, i) => {
+    const m = MENUS[i.menu];
+    return m ? s + m.price * i.qty : s;
+}, 0);
 
-const recipeCost = (menuId) => Object.entries(MENUS[menuId].recipe)
-    .reduce((c, [item, amt]) => c + amt * (ITEMS[item].price / ITEMS[item].size), 0);
+const recipeCost = (menuId) => {
+    const m = MENUS[menuId];
+    if (!m || !m.recipe) return 0;
+
+    return Object.entries(m.recipe).reduce((c, [item, amt]) => {
+        const it = ITEMS[item];
+        if (!it) return c;
+        const size = it.size > 0 ? it.size : 1;
+        return c + amt * (it.price / size);
+    }, 0);
+};
 
 const trxHpp = (t) => t.items.reduce((s, i) => s + i.qty * recipeCost(i.menu), 0);
 
@@ -155,8 +167,12 @@ const sum = (list, fn) => list.reduce((s, x) => s + fn(x), 0);
 function wasteOnDate(date) {
     const records = MUT.filter((m) => m.type === 'waste' && m.date === date);
 
-    const value = sum(records, (m) => sum(m.lines, (l) =>
-        (Math.abs(l.amount) / ITEMS[l.item].size) * ITEMS[l.item].price));
+    const value = sum(records, (m) => sum(m.lines, (l) => {
+        const it = ITEMS[l.item];
+        if (!it) return 0;
+        const size = it.size > 0 ? it.size : 1;
+        return (Math.abs(l.amount) / size) * it.price;
+    }));
 
     return { count: records.length, value };
 }
@@ -239,10 +255,10 @@ function renderSummary() {
     }
 
     // ---- pesanan DC (surat jalan yang belum diterima IC) ----
-    const pending = SHIP.filter((s) => s.status !== 'diterima');
-    const sent    = pending.filter((s) => s.status === 'dikirim').length;
+    const pending = SHIP.filter((sh) => sh.status !== 'diterima' && sh.status !== 'dibatalkan');
+    const sent    = s ? (s.dc_sent ?? 0) : pending.filter((sh) => sh.status === 'dikirim').length;
 
-    $('statDC').textContent = pending.length + ' Pesanan';
+    $('statDC').textContent = (s ? (s.dc_pending ?? pending.length) : pending.length) + ' Pesanan';
     $('statDCSub').textContent = sent + ' sedang dikirim';
 
     // ---- laba rugi ----
@@ -268,15 +284,25 @@ function renderAlerts() {
     if (lastWaste) {
         const reason = lastWaste.ref.replace('Waste · ', '');
         const lines  = lastWaste.lines.slice(0, 2)
-            .map((l) => `${ITEMS[l.item].name} ${Math.abs(l.amount).toLocaleString('id-ID')} ${ITEMS[l.item].unit}`)
+            .map((l) => {
+                const it = ITEMS[l.item];
+                return it
+                    ? `${it.name} ${Math.abs(l.amount).toLocaleString('id-ID')} ${it.unit}`
+                    : `${Math.abs(l.amount).toLocaleString('id-ID')}`;
+            })
             .join(', ');
 
-        alerts.push({ color: 'red', title: 'Waste — ' + reason, text: lines });
+        alerts.push({ color: 'red', title: 'Waste — ' + reason, text: lines, url: '/manager/alert' });
     }
 
     // 2. stok habis
     low.filter((i) => i.stock <= 0).forEach((i) => {
-        alerts.push({ color: 'red', title: i.name, text: 'Stok habis' });
+        alerts.push({
+            color: 'red',
+            title: i.name,
+            text: 'Stok habis',
+            url: '/manager/alert?bahan_id=' + encodeURIComponent(i.key),
+        });
     });
 
     // 3. draft restock otomatis (kebutuhan = stok minimum - stok aktual)
@@ -285,37 +311,38 @@ function renderAlerts() {
             color: 'brown',
             title: 'Draft Restock ' + (DATA.draftNo ?? '#RS-024'),
             text: low.length + ' item menunggu approval Manager',
+            url: '/manager/restock',
         });
     }
 
     // 4. pengiriman dari DC yang belum diterima
-    SHIP.filter((s) => s.status !== 'diterima').forEach((s) => {
+    SHIP.filter((sh) => sh.status !== 'diterima' && sh.status !== 'dibatalkan').forEach((sh) => {
         alerts.push({
             color: 'green',
-            title: 'Pengiriman ' + s.no,
-            text: s.status === 'dikirim' ? 'Dalam perjalanan' : 'Menunggu konfirmasi IC',
+            title: 'Pengiriman ' + sh.no,
+            text: sh.status === 'dikirim' ? 'Dalam perjalanan' : 'Menunggu konfirmasi IC',
+            url: '/manager/restock',
         });
     });
 
     // 5. stok di bawah minimum (yang paling kritis dulu)
     low.filter((i) => i.stock > 0)
-        .sort((a, b) => a.stock / a.min - b.stock / b.min)
+        .sort((a, b) => a.stock / (a.min > 0 ? a.min : 1) - b.stock / (b.min > 0 ? b.min : 1))
         .forEach((i) => {
-            alerts.push({ color: 'orange', title: i.name, text: 'Stok di bawah minimum' });
+            alerts.push({
+                color: 'orange',
+                title: i.name,
+                text: 'Stok di bawah minimum',
+                url: '/manager/alert?bahan_id=' + encodeURIComponent(i.key),
+            });
         });
 
     $('alertCount').textContent = alerts.length;
 
-    const actionUrl = (a) => {
-        if (a.title.includes('Restock') || a.title.includes('Stok')) return '/manager/restock';
-        if (a.title.includes('Waste')) return '/manager/report';
-        return '/manager/alert';
-    };
-
     $('alertList').innerHTML = alerts.slice(0, 3).map((a) => {
         const badgeClass = a.color === 'red' ? 'danger' : a.color === 'orange' ? 'warning' : 'info';
         const iconChar = KopIcon(a.color === 'red' ? 'circle-alert' : a.color === 'orange' ? 'triangle-alert' : 'circle-check');
-        const url = actionUrl(a);
+        const url = a.url || '/manager/alert';
 
         return `
         <div class="dash-alert-item">
@@ -372,7 +399,10 @@ function buildStockData(period) {
 
             (mutByDate.get(toKey(day)) ?? []).forEach((x) => {
                 x.lines.forEach((l) => {
-                    const pack = Math.abs(l.amount) / ITEMS[l.item].size;
+                    const it = ITEMS[l.item];
+                    if (!it) return;
+                    const size = it.size > 0 ? it.size : 1;
+                    const pack = Math.abs(l.amount) / size;
 
                     if (x.type === 'masuk') m += pack;
                     if (x.type === 'keluar') k += pack;

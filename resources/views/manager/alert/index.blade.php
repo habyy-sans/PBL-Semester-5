@@ -70,10 +70,10 @@
             <table class="table-fixed alert-table">
                 <colgroup>
                     <col style="width: 9%">
-                    <col style="width: 24%">
-                    <col style="width: 31%">
-                    <col style="width: 23%">
-                    <col style="width: 12%">
+                    <col style="width: 22%">
+                    <col style="width: 28%">
+                    <col style="width: 20%">
+                    <col style="width: 11%">
                     <col style="width: 10%">
                 </colgroup>
                 <thead>

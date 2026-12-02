@@ -83,7 +83,7 @@ class StokDcController extends Controller
         });
 
         return redirect()
-            ->route('dc.bahan-baku.index')
+            ->route('dc.stok-dc.index')
             ->with('success', 'Bahan baku berhasil ditambahkan.');
     }
 
@@ -100,7 +100,7 @@ class StokDcController extends Controller
         $bahanBaku->update($data);
 
         return redirect()
-            ->route('dc.bahan-baku.index')
+            ->route('dc.stok-dc.index')
             ->with('success', 'Informasi bahan baku berhasil diperbarui.');
     }
 
@@ -148,7 +148,7 @@ class StokDcController extends Controller
         });
 
         return redirect()
-            ->route('dc.bahan-baku.index')
+            ->route('dc.stok-dc.index')
             ->with('success', "Stok {$bahanBaku->nama_bahan} berhasil ditambahkan.");
     }
 

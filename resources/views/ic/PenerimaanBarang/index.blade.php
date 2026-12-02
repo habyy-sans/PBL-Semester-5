@@ -113,8 +113,8 @@
                                 <td>
                                     <span
                                         class="status"
-                                        :class="labels[sj.status].class"
-                                        x-text="labels[sj.status].text"
+                                        :class="statusLabel(sj.status).class"
+                                        x-text="statusLabel(sj.status).text"
                                     ></span>
                                 </td>
                                 <td>
@@ -132,7 +132,7 @@
                                         @click="open(sj)"
                                     >Lihat</button>
 
-                                    <span x-show="sj.status === 'dikirim'">-</span>
+                                    <span x-show="sj.status !== 'menunggu' && sj.status !== 'diterima'">-</span>
                                 </td>
                             </tr>
                         </template>
@@ -183,7 +183,7 @@
 
                     <div class="report-box">
                         <span>Status</span>
-                        <strong x-text="labels[current.status].text"></strong>
+                        <strong x-text="statusLabel(current.status).text"></strong>
                     </div>
 
                 </div>
@@ -377,9 +377,15 @@
             flash: '',
 
             labels: {
-                dikirim:  { text: 'Dalam Pengiriman',    class: 'warning' },
-                menunggu: { text: 'Menunggu Pengecekan', class: 'info'    },
-                diterima: { text: 'Diterima',            class: 'success' },
+                disiapkan:  { text: 'Disiapkan DC',        class: 'info'    },
+                dikirim:    { text: 'Dalam Pengiriman',    class: 'warning' },
+                menunggu:   { text: 'Menunggu Pengecekan', class: 'info'    },
+                diterima:   { text: 'Diterima',            class: 'success' },
+                dibatalkan: { text: 'Dibatalkan',          class: 'danger'  },
+            },
+
+            statusLabel(st) {
+                return this.labels[st] || { text: st || '-', class: 'info' };
             },
 
 

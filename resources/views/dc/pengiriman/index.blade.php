@@ -235,7 +235,7 @@
                                 class="primary-button btn-sm"
                                 @click="window.print()"
                             >
-                                <icon name="printer" /> Cetak / Simpan PDF
+                                <x-icon name="printer" /> Cetak / Simpan PDF
                             </button>
                         </div>
                     </div>

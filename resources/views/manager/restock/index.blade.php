@@ -73,12 +73,12 @@
             <table class="table-fixed">
                 <colgroup>
                     <col style="width: 12%">
-                    <col style="width: 25%">
-                    <col style="width: 11%">
+                    <col style="width: 22%">
+                    <col style="width: 10%">
                     <col style="width: 9%">
-                    <col style="width: 16%">
-                    <col style="width: 23%">
                     <col style="width: 15%">
+                    <col style="width: 20%">
+                    <col style="width: 12%">
                 </colgroup>
                 <thead>
                     <tr>
@@ -209,10 +209,24 @@ async function loadData() {
 
     if (!deepLinkHandled) {
         deepLinkHandled = true;
-        const draftId = new URLSearchParams(window.location.search).get('draft_id');
+        const params = new URLSearchParams(window.location.search);
+        const draftId = params.get('draft_id');
+        const bahanId = params.get('bahan_id');
 
         if (draftId) {
             showDraft(draftId);
+        } else if (bahanId && ITEMS[String(bahanId)]) {
+            const matchingDraft = orders.find(o =>
+                o.status === 'approval' &&
+                Array.isArray(o.items) &&
+                o.items.some(line => String(line.item) === String(bahanId))
+            );
+            if (matchingDraft) {
+                showDraft(matchingDraft.id);
+            } else {
+                mPick = String(bahanId);
+                showManual();
+            }
         }
     }
 }
