@@ -139,7 +139,7 @@ class ShipmentController extends Controller
                 ->lockForUpdate()
                 ->firstOrFail();
 
-            if (!in_array(
+            if (! in_array(
                 $draft->status,
                 ['disetujui', 'diproses'],
                 true
@@ -185,7 +185,7 @@ class ShipmentController extends Controller
                 );
 
                 if (
-                    !$detailDraft ||
+                    ! $detailDraft ||
                     (int) $detailDraft->bahan_id !== (int) $item['bahan_id']
                 ) {
                     throw ValidationException::withMessages([
@@ -226,7 +226,7 @@ class ShipmentController extends Controller
                     ->lockForUpdate()
                     ->first();
 
-                if (!$stock) {
+                if (! $stock) {
                     throw ValidationException::withMessages([
                         'items' => "Stok DC untuk bahan ID {$item['bahan_id']} tidak ditemukan.",
                     ]);
@@ -319,7 +319,7 @@ class ShipmentController extends Controller
                     'jumlah' => $line['qty'],
                     'referensi_id' => $sj->surat_jalan_id,
                     'tanggal' => now(),
-                    'keterangan' => 'Pengiriman melalui Surat Jalan #' .
+                    'keterangan' => 'Pengiriman melalui Surat Jalan #'.
                         sprintf('%03d', $sj->surat_jalan_id),
                 ]);
             }
@@ -482,7 +482,7 @@ class ShipmentController extends Controller
                     ->lockForUpdate()
                     ->first();
 
-                if (!$stock) {
+                if (! $stock) {
                     throw ValidationException::withMessages([
                         'stock' => "Data stok DC untuk bahan ID {$bahanId} tidak ditemukan.",
                     ]);
@@ -503,9 +503,9 @@ class ShipmentController extends Controller
                     'jumlah' => $quantity,
                     'referensi_id' => $sj->surat_jalan_id,
                     'tanggal' => now(),
-                    'keterangan' => 'Pembatalan Surat Jalan #' .
-                        sprintf('%03d', $sj->surat_jalan_id) .
-                        '. Alasan: ' . $data['alasan'],
+                    'keterangan' => 'Pembatalan Surat Jalan #'.
+                        sprintf('%03d', $sj->surat_jalan_id).
+                        '. Alasan: '.$data['alasan'],
                 ]);
             }
 
@@ -546,7 +546,7 @@ class ShipmentController extends Controller
                 }
             }
 
-            if (!$anySent) {
+            if (! $anySent) {
                 $draft->status = 'disetujui';
             } elseif ($allFulfilled) {
                 $draft->status = 'selesai';
@@ -570,7 +570,6 @@ class ShipmentController extends Controller
         ]);
     }
 
-
     /**
      * Mengambil catatan per bahan dari konfirmasi penerimaan.
      *
@@ -583,7 +582,7 @@ class ShipmentController extends Controller
     {
         if (
             $kondisi === null ||
-            !preg_match('/^(?:selisih|baik): (.+)$/su', $kondisi, $m)
+            ! preg_match('/^(?:selisih|baik): (.+)$/su', $kondisi, $m)
         ) {
             return [];
         }
@@ -632,7 +631,7 @@ class ShipmentController extends Controller
             'date' => $sj->tanggal_kirim
                 ? $sj->tanggal_kirim
                     ->timezone('Asia/Jakarta')
-                    ->format('d F Y, H:i') . ' WIB'
+                    ->format('d F Y, H:i').' WIB'
                 : '-',
 
             'store' => (string) $sj->cabang_id,

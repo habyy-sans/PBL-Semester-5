@@ -38,14 +38,14 @@ class MutationController extends Controller
                 'pembatalan_pengiriman_dc',
             ]);
 
-        if (!empty($filters['jenis_mutasi'])) {
+        if (! empty($filters['jenis_mutasi'])) {
             $query->where(
                 'jenis_mutasi',
                 $filters['jenis_mutasi']
             );
         }
 
-        if (!empty($filters['tanggal_mulai'])) {
+        if (! empty($filters['tanggal_mulai'])) {
             $query->whereDate(
                 'tanggal',
                 '>=',
@@ -53,7 +53,7 @@ class MutationController extends Controller
             );
         }
 
-        if (!empty($filters['tanggal_akhir'])) {
+        if (! empty($filters['tanggal_akhir'])) {
             $query->whereDate(
                 'tanggal',
                 '<=',
@@ -61,7 +61,7 @@ class MutationController extends Controller
             );
         }
 
-        if (!empty($filters['keyword'])) {
+        if (! empty($filters['keyword'])) {
             $keyword = $filters['keyword'];
 
             $query->whereHas('bahan', function ($q) use ($keyword) {

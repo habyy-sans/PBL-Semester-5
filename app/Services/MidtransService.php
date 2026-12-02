@@ -10,7 +10,9 @@ use Illuminate\Support\Str;
 class MidtransService
 {
     private readonly ?string $serverKey;
+
     private readonly ?string $clientKey;
+
     private readonly bool $isProduction;
 
     public function __construct()
@@ -54,12 +56,12 @@ class MidtransService
     {
         if (! $this->isConfigured()) {
             // Mode Mock / Fallback cerdas jika user belum memasukkan Server Key
-            $mockQrString = '00020101021226590016ID.CO.GOPAY.WWW011893600914' . time();
-            $mockQrUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=' . urlencode($mockQrString);
+            $mockQrString = '00020101021226590016ID.CO.GOPAY.WWW011893600914'.time();
+            $mockQrUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=250x250&data='.urlencode($mockQrString);
 
             return [
                 'order_id' => $orderId,
-                'transaction_id' => 'mock-' . (string) Str::uuid(),
+                'transaction_id' => 'mock-'.(string) Str::uuid(),
                 'qr_url' => $mockQrUrl,
                 'qr_string' => $mockQrString,
                 'status' => 'pending',
@@ -67,7 +69,7 @@ class MidtransService
             ];
         }
 
-        $endpoint = $this->getBaseUrl() . '/charge';
+        $endpoint = $this->getBaseUrl().'/charge';
 
         $payload = [
             'payment_type' => 'qris',
@@ -101,7 +103,7 @@ class MidtransService
                     'body' => $response->json(),
                 ]);
 
-                throw new Exception('Gagal membuat tagihan QRIS ke Midtrans: ' . ($response->json('status_message') ?? $response->body()));
+                throw new Exception('Gagal membuat tagihan QRIS ke Midtrans: '.($response->json('status_message') ?? $response->body()));
             }
 
             $body = $response->json();
@@ -126,7 +128,7 @@ class MidtransService
                 'is_mock' => false,
             ];
         } catch (Exception $e) {
-            Log::error('Midtrans Exception: ' . $e->getMessage());
+            Log::error('Midtrans Exception: '.$e->getMessage());
             throw $e;
         }
     }
@@ -143,7 +145,7 @@ class MidtransService
             return false;
         }
 
-        $expected = hash('sha512', $orderId . $statusCode . $grossAmount . $this->serverKey);
+        $expected = hash('sha512', $orderId.$statusCode.$grossAmount.$this->serverKey);
 
         if (hash_equals($expected, $signatureKey)) {
             return true;
@@ -177,7 +179,7 @@ class MidtransService
             return null;
         }
 
-        $endpoint = $this->getBaseUrl() . '/' . $orderId . '/status';
+        $endpoint = $this->getBaseUrl().'/'.$orderId.'/status';
 
         $response = Http::withBasicAuth($this->serverKey, '')
             ->withHeaders(['Accept' => 'application/json'])
@@ -231,7 +233,7 @@ class MidtransService
 
             return $payResponse->successful();
         } catch (Exception $e) {
-            Log::warning('Midtrans Sandbox QRIS simulation warning: ' . $e->getMessage());
+            Log::warning('Midtrans Sandbox QRIS simulation warning: '.$e->getMessage());
 
             return false;
         }

@@ -81,7 +81,7 @@ class PosController extends Controller
             ], 422);
         } catch (Exception $e) {
             return response()->json([
-                'message' => 'Terjadi kesalahan saat memproses transaksi: ' . $e->getMessage(),
+                'message' => 'Terjadi kesalahan saat memproses transaksi: '.$e->getMessage(),
             ], 500);
         }
     }

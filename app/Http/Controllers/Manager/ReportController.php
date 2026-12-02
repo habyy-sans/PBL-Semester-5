@@ -4,8 +4,8 @@ namespace App\Http\Controllers\Manager;
 
 use App\Http\Controllers\Controller;
 use App\Services\ReportService;
-use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\View\View;
@@ -118,7 +118,6 @@ class ReportController extends Controller
         );
     }
 
-    
     private function sanitizeCsvCell(mixed $value): mixed
     {
         if (! is_string($value) || $value === '') {
@@ -126,14 +125,14 @@ class ReportController extends Controller
         }
 
         if (in_array($value[0], ['=', '+', '-', '@', "\t", "\r"], true)) {
-            return "'" . $value;
+            return "'".$value;
         }
 
         return $value;
     }
 
     /**
-     * @param array<int, mixed> $row
+     * @param  array<int, mixed>  $row
      * @return array<int, mixed>
      */
     private function sanitizeCsvRow(array $row): array
@@ -157,7 +156,7 @@ class ReportController extends Controller
 
                 // Informasi laporan
                 fputcsv($output, $this->sanitizeCsvRow(['LAPORAN CABANG KOPSYNC']), ';');
-                fputcsv($output, $this->sanitizeCsvRow(['Periode', $from . ' s.d. ' . $to]), ';');
+                fputcsv($output, $this->sanitizeCsvRow(['Periode', $from.' s.d. '.$to]), ';');
                 fputcsv($output, [], ';');
 
                 // ==========================================
@@ -251,5 +250,4 @@ class ReportController extends Controller
             ['Content-Type' => 'text/csv; charset=UTF-8']
         );
     }
-
 }

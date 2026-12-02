@@ -80,7 +80,7 @@ class PaymentWebhookController extends Controller
             if ($transaksi->status !== 'berhasil') {
                 $transaksi->update([
                     'status' => 'batal',
-                    'alasan_batal' => 'Midtrans: status ' . $transactionStatus,
+                    'alasan_batal' => 'Midtrans: status '.$transactionStatus,
                 ]);
 
                 if ($payment) {
@@ -125,7 +125,7 @@ class PaymentWebhookController extends Controller
 
         $result = $this->settlement->settle(
             $transaksi,
-            $existingGatewayTxId !== '' ? null : 'sim-qris-' . time()
+            $existingGatewayTxId !== '' ? null : 'sim-qris-'.time()
         );
 
         return response()->json([

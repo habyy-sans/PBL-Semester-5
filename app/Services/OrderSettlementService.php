@@ -2,13 +2,11 @@
 
 namespace App\Services;
 
-use App\Models\DetailTransaksi;
 use App\Models\Payment;
 use App\Models\StockMovement;
 use App\Models\StokCabang;
 use App\Models\TransaksiPenjualan;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
 
 class OrderSettlementService
 {
@@ -108,11 +106,11 @@ class OrderSettlementService
                     'jumlah' => $amount,
                     'referensi_id' => $transaksi->transaksi_id,
                     'tanggal' => $transaksi->tanggal ?? now(),
-                    'keterangan' => 'Penjualan · ' . $transaksi->no_transaksi,
+                    'keterangan' => 'Penjualan · '.$transaksi->no_transaksi,
                 ]);
 
                 // Notifikasi batas stok minimum
-                $this->notifications->lowStock($stok, $wasLow, 'trx:' . $transaksi->transaksi_id);
+                $this->notifications->lowStock($stok, $wasLow, 'trx:'.$transaksi->transaksi_id);
 
                 $bahan = $usageMeta[$bahanId] ?? null;
                 $cuts[] = [

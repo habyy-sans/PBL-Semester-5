@@ -35,7 +35,7 @@ class InventoryController extends Controller
                     $bahan = $stok->bahan;
 
                     return [
-                        'key' => $cabang->cabang_id . '|' . $bahan->bahan_id,
+                        'key' => $cabang->cabang_id.'|'.$bahan->bahan_id,
                         'store' => (string) $cabang->cabang_id,
                         'storeName' => $cabang->nama_cabang,
                         'bahanId' => (string) $bahan->bahan_id,
