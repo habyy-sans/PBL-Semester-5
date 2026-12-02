@@ -337,13 +337,7 @@ class ShipmentController extends Controller
                 ]);
             }
 
-            $allFulfilled = collect($remainingAfterThisShipment)
-                ->every(fn ($remaining) => $remaining <= 0);
-
-            $draft->status = $allFulfilled
-                ? 'selesai'
-                : 'diproses';
-
+            $draft->status = 'diproses';
             $draft->save();
 
             return [
@@ -565,7 +559,12 @@ class ShipmentController extends Controller
             if (! $anySent) {
                 $draft->status = 'disetujui';
             } elseif ($allFulfilled) {
-                $draft->status = 'selesai';
+                $stillOpen = SuratJalan::query()
+                    ->where('surat_jalan_id', '!=', $sj->surat_jalan_id)
+                    ->whereIn('status', ['disiapkan', 'dikirim'])
+                    ->whereHas('detail', fn ($q) => $q->whereIn('detail_draft_id', $draftDetailIds))
+                    ->exists();
+                $draft->status = $stillOpen ? 'diproses' : 'selesai';
             } else {
                 $draft->status = 'diproses';
             }

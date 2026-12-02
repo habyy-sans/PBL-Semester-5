@@ -359,7 +359,7 @@ class ReportService
 
         $lowStats = StokCabang::query()
             ->where('cabang_id', $cabangId)
-            ->whereColumn('jumlah_stok', '<=', 'stok_minimum')
+            ->whereColumn('jumlah_stok', '<', 'stok_minimum')
             ->selectRaw('COUNT(*) AS low_count, SUM(CASE WHEN jumlah_stok <= 0 THEN 1 ELSE 0 END) AS low_habis')
             ->first();
 

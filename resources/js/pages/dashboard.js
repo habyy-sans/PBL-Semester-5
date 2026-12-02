@@ -177,9 +177,9 @@ function wasteOnDate(date) {
     return { count: records.length, value };
 }
 
-// stok di bawah / sama dengan batas minimum
+// stok di bawah batas minimum
 const lowItems = () => Object.entries(ITEMS)
-    .filter(([, i]) => i.stock <= i.min)
+    .filter(([, i]) => i.stock < i.min)
     .map(([key, i]) => ({ key, ...i }));
 
 
