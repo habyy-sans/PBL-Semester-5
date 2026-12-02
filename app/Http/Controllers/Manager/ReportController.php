@@ -47,6 +47,16 @@ class ReportController extends Controller
             $this->reports->menuSales($cabangId, $from, $to)
         );
 
+        if ($request->boolean('export')) {
+            return $this->exportCsv(
+                $dailyRows,
+                $stockRows,
+                $menuRows,
+                $from,
+                $to
+            );
+        }
+
         $totals = [
             'transactions' => (int) $dailyRows->sum('count'),
             'omzet' => (float) $dailyRows->sum('omzet'),
@@ -58,16 +68,6 @@ class ReportController extends Controller
         $totals['margin'] = $totals['omzet'] > 0
             ? ($totals['laba'] / $totals['omzet']) * 100
             : 0;
-
-        if ($request->boolean('export')) {
-            return $this->exportCsv(
-                $dailyRows,
-                $stockRows,
-                $menuRows,
-                $from,
-                $to
-            );
-        }
 
         return view('manager.reports.index', [
             'from' => $from,
