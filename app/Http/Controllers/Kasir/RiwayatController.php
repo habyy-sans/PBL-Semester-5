@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Kasir;
 
 use App\Http\Controllers\Controller;
 use App\Models\TransaksiPenjualan;
-use App\Models\VarianMenu;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -90,43 +89,5 @@ class RiwayatController extends Controller
         return view('kasir.riwayat-transaksi.index', [
             'transactions' => $data,
         ]);
-    }
-
-    /**
-     * Hitung total bahan yang terpakai per transaksi (dari resep varian).
-     *
-     * @return array<string, array{name: string, unit: string, amount: float}>
-     */
-    private function computeUsage(array $items): array
-    {
-        $usage = [];
-
-        foreach ($items as $item) {
-            $varian = VarianMenu::query()
-                ->where('nama_varian', $item['varian'])
-                ->whereHas('menu', fn ($q) => $q->where('nama_menu', $item['menu']))
-                ->with('resep.bahan')
-                ->first();
-
-            if ($varian === null) {
-                continue;
-            }
-
-            foreach ($varian->resep as $resep) {
-                $key = $resep->bahan_id;
-
-                if (! isset($usage[$key])) {
-                    $usage[$key] = [
-                        'name' => $resep->bahan->nama_bahan,
-                        'unit' => $resep->bahan->satuan,
-                        'amount' => 0.0,
-                    ];
-                }
-
-                $usage[$key]['amount'] += (float) $resep->jumlah_bahan * $item['qty'];
-            }
-        }
-
-        return $usage;
     }
 }

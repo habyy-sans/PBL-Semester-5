@@ -10,7 +10,6 @@ use App\Models\StokCabang;
 use App\Models\TransaksiPenjualan;
 use App\Services\CatalogService;
 use App\Services\MidtransService;
-use App\Services\NotificationService;
 use App\Services\OrderSettlementService;
 use Exception;
 use Illuminate\Http\JsonResponse;
@@ -23,7 +22,6 @@ class PosController extends Controller
 {
     public function __construct(
         private readonly CatalogService $catalog,
-        private readonly NotificationService $notifications,
         private readonly MidtransService $midtrans,
         private readonly OrderSettlementService $settlement,
     ) {}
@@ -36,22 +34,13 @@ class PosController extends Controller
         $user = $request->user();
         $cabangId = $user->cabang_id;
 
-        $todayOrdersCount = TransaksiPenjualan::query()
-            ->where('cabang_id', $cabangId)
-            ->whereDate('tanggal', today())
-            ->where('status', '!=', 'batal')
-            ->count();
-
         $nextTrxId = (TransaksiPenjualan::query()->max('transaksi_id') ?? 0) + 1;
         $activeTrxNo = sprintf('#TRX-%04d', $nextTrxId);
 
         return view('kasir.pos.index', [
             'items' => (object) $this->catalog->items($cabangId),
             'menus' => (object) $this->catalog->menus(),
-            'todayOrdersCount' => $todayOrdersCount,
             'activeTrxNo' => $activeTrxNo,
-            'branchName' => $user->cabang?->nama_cabang ?? 'KopSync Gerai',
-            'isMidtransConfigured' => $this->midtrans->isConfigured(),
         ]);
     }
 
@@ -304,31 +293,5 @@ class PosController extends Controller
                 'cuts' => $settleResult['cuts'],
             ]);
         });
-    }
-
-    /**
-     * @param  array<int, array<string, int>>  $items
-     * @return array<int, int>
-     */
-    private function neededBahanIds(array $items): array
-    {
-        $ids = [];
-
-        foreach ($items as $line) {
-            $varian = MenuProduk::query()
-                ->whereKey($line['menu'])
-                ->with('varian.resep')
-                ->first()
-                ?->varian
-                ->first();
-
-            if ($varian !== null) {
-                foreach ($varian->resep as $resep) {
-                    $ids[$resep->bahan_id] = true;
-                }
-            }
-        }
-
-        return array_keys($ids);
     }
 }

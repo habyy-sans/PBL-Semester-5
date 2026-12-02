@@ -172,9 +172,6 @@ Route::middleware(['auth', 'role:dc'])->prefix('dc')->name('dc.')->group(functio
     Route::post('/mutation/reset', [DcMutationController::class, 'resetFilter'])
         ->name('mutation.reset');
 
-    // Backward-compatible redirect jika membuka URL lama /dc/bahan-baku
-    Route::get('/bahan-baku', fn () => redirect()->route('dc.stok-dc.index'))->name('bahan-baku.index');
-
 });
 
 /* =========================================================

@@ -25,8 +25,7 @@ class DashboardController extends Controller
     ) {}
 
     /**
-     * Dashboard Manager — window.KOPSYNC diisi dari database dengan bentuk
-     * yang sama persis seperti data demo lama supaya dashboard.js tidak berubah.
+     * Dashboard Manager — window.KOPSYNC diisi dari database untuk dashboard.js.
      */
     public function index(Request $request): View
     {
@@ -184,7 +183,6 @@ class DashboardController extends Controller
 
     /**
      * Riwayat mutasi stok cabang untuk JS dashboard & halaman alert.
-     * Format sama dengan demo lama: type masuk/keluar/waste, lines bersign.
      *
      * @return array<int, array<string, mixed>>
      */
@@ -196,8 +194,7 @@ class DashboardController extends Controller
             ->limit(500)
             ->get();
 
-        // Satu laporan waste (beberapa bahan dalam satu pengajuan) = satu entri,
-        // sama seperti data demo lama.
+        // Satu laporan waste (beberapa bahan dalam satu pengajuan) = satu entri.
         return $rows
             ->groupBy(fn ($movement) => $movement->jenis_mutasi === 'waste'
                 ? 'waste-'.($movement->kelompok_id

@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use App\Models\BahanBaku;
 use App\Models\Cabang;
 use App\Models\StokCabang;
-use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class InventoryController extends Controller
@@ -15,7 +14,7 @@ class InventoryController extends Controller
      * Monitoring stok seluruh cabang DC.
      * Setiap cabang memiliki tabel tersendiri.
      */
-    public function index(Request $request): View
+    public function index(): View
     {
         $cabangList = Cabang::query()
             ->orderBy('cabang_id')

@@ -203,7 +203,7 @@ class ReportService
     /**
      * Mutasi stok per bahan (satuan dasar): masuk / keluar / waste.
      *
-     * @return array<int, array{bahan_id: int, name: string, masuk: float, keluar: float, waste: float}>
+     * @return array<int, array{bahan_id: int, name: string, satuan: string, masuk: float, keluar: float, waste: float, stok_saat_ini: float}>
      */
     public function stockMutations(?int $cabangId, ?string $from = null, ?string $to = null): array
     {

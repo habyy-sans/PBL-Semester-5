@@ -11,14 +11,11 @@ class MidtransService
 {
     private readonly ?string $serverKey;
 
-    private readonly ?string $clientKey;
-
     private readonly bool $isProduction;
 
     public function __construct()
     {
         $this->serverKey = config('services.midtrans.server_key');
-        $this->clientKey = config('services.midtrans.client_key');
         $this->isProduction = (bool) config('services.midtrans.is_production', false);
     }
 

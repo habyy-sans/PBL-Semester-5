@@ -6,9 +6,7 @@ use App\Models\BahanBaku;
 use App\Models\MenuProduk;
 
 /**
- * Payload katalog (items & menus) yang dikirim ke JavaScript halaman
- * Kasir. Bentuknya sama persis dengan config dummy lama supaya fungsi
- * JS (maxPortions, hpp, display, dst.) tidak perlu diubah.
+ * Payload katalog (items & menus) yang dikirim ke JavaScript halaman Kasir.
  */
 class CatalogService
 {

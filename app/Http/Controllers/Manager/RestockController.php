@@ -32,7 +32,7 @@ class RestockController extends Controller
         }
 
         return DB::transaction(function () use ($user) {
-            // tidak membuat draft otomatis ganda.
+            // Kunci cabang agar request paralel tidak membuat draft otomatis ganda.
             Cabang::query()
                 ->where('cabang_id', $user->cabang_id)
                 ->lockForUpdate()
@@ -156,9 +156,8 @@ class RestockController extends Controller
     }
 
     /**
-     * Hitung draft restock real-time dari stok_cabang < stok_minimum (belum disimpan).
-     * Hanya untuk cabang yang login. Juga kembalikan riwayat instruksi
-     * (draft yang sudah disetujui) agar view tidak lagi pakai config demo.
+     * Hitung draft restock real-time dari stok_cabang < stok_minimum
+     * serta riwayat instruksi milik cabang yang login.
      */
     public function index(Request $request): JsonResponse
     {

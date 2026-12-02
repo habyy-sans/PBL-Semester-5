@@ -62,7 +62,7 @@ class WasteController extends Controller
      * Dikirim sebagai LIST dengan field `id` (menu_id, string). Menu yang belum
      * punya resep dilewati karena tidak ada bahan yang bisa dikurangi.
      */
-    public function menus(Request $request): JsonResponse
+    public function menus(): JsonResponse
     {
         $menus = [];
 
