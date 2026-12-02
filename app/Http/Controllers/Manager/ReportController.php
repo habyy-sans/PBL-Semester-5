@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -21,7 +22,7 @@ class ReportController extends Controller
     {
         $validated = Validator::make($request->query(), [
             'from' => ['nullable', 'date'],
-            'to' => ['nullable', 'date', 'after_or_equal:from'],
+            'to' => ['nullable', 'date'],
             'daily_page' => ['nullable', 'integer', 'min:1'],
             'stock_page' => ['nullable', 'integer', 'min:1'],
             'menu_page' => ['nullable', 'integer', 'min:1'],
@@ -32,6 +33,12 @@ class ReportController extends Controller
 
         $to = $validated['to']
             ?? now()->toDateString();
+
+        if ($from > $to) {
+            throw ValidationException::withMessages([
+                'to' => 'Tanggal akhir harus sama dengan atau setelah tanggal mulai.',
+            ]);
+        }
 
         $cabangId = (int) $request->user()->cabang_id;
 

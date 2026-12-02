@@ -228,7 +228,8 @@ class AdminMasterSyncService
                 continue;
             }
 
-            $unitCost = (float) $bahan->harga_beli / max((float) $bahan->isi_per_kemasan, 1.0);
+            $isi = (float) $bahan->isi_per_kemasan;
+            $unitCost = (float) $bahan->harga_beli / ($isi > 0 ? $isi : 1.0);
             $total += (float) $resep->jumlah_bahan * $unitCost;
         }
 
@@ -245,13 +246,17 @@ class AdminMasterSyncService
         return BahanBaku::query()
             ->orderBy('nama_bahan')
             ->get(['bahan_id', 'nama_bahan', 'kategori', 'satuan', 'harga_beli', 'isi_per_kemasan'])
-            ->map(fn (BahanBaku $bahan): array => [
-                'bahan_id' => (int) $bahan->bahan_id,
-                'nama_bahan' => $bahan->nama_bahan,
-                'kategori' => $bahan->kategori ?? '',
-                'satuan' => $bahan->satuan,
-                'unit_cost' => (float) $bahan->harga_beli / max((float) $bahan->isi_per_kemasan, 1.0),
-            ])
+            ->map(function (BahanBaku $bahan): array {
+                $isi = (float) $bahan->isi_per_kemasan;
+
+                return [
+                    'bahan_id' => (int) $bahan->bahan_id,
+                    'nama_bahan' => $bahan->nama_bahan,
+                    'kategori' => $bahan->kategori ?? '',
+                    'satuan' => $bahan->satuan,
+                    'unit_cost' => (float) $bahan->harga_beli / ($isi > 0 ? $isi : 1.0),
+                ];
+            })
             ->values()
             ->all();
     }

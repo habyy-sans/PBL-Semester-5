@@ -107,8 +107,24 @@ class PosController extends Controller
                     $cuts = $settleResult['cuts'] ?? [];
                     $transaksi->refresh();
                 } elseif (in_array($status, ['cancel', 'deny', 'expire'], true)) {
-                    $transaksi->update(['status' => 'batal']);
-                    $transaksi->pembayaran?->update(['status' => 'batal']);
+                    DB::transaction(function () use ($transaksi, $status): void {
+                        $lockedTx = TransaksiPenjualan::query()
+                            ->with('pembayaran')
+                            ->lockForUpdate()
+                            ->find($transaksi->transaksi_id);
+
+                        if (! $lockedTx || $lockedTx->status !== 'menunggu_pembayaran') {
+                            return;
+                        }
+
+                        $lockedTx->update([
+                            'status' => 'batal',
+                            'alasan_batal' => 'Midtrans: status '.$status,
+                        ]);
+                        $lockedTx->pembayaran?->update(['status' => 'batal']);
+                    });
+
+                    $transaksi->refresh();
                 }
             }
         }
@@ -127,24 +143,33 @@ class PosController extends Controller
      */
     public function cancel(Request $request, int $id): JsonResponse
     {
-        $transaksi = TransaksiPenjualan::query()
-            ->with('pembayaran')
-            ->where('cabang_id', $request->user()->cabang_id)
-            ->findOrFail($id);
+        return DB::transaction(function () use ($request, $id): JsonResponse {
+            $transaksi = TransaksiPenjualan::query()
+                ->with('pembayaran')
+                ->where('cabang_id', $request->user()->cabang_id)
+                ->lockForUpdate()
+                ->findOrFail($id);
 
-        if ($transaksi->status === 'menunggu_pembayaran') {
-            $transaksi->update([
-                'status' => 'batal',
-                'alasan_batal' => 'Dibatalkan oleh kasir di kasir POS',
+            if ($transaksi->status === 'berhasil') {
+                return response()->json([
+                    'message' => 'Transaksi sudah berhasil dan tidak dapat dibatalkan.',
+                ], 422);
+            }
+
+            if ($transaksi->status === 'menunggu_pembayaran') {
+                $transaksi->update([
+                    'status' => 'batal',
+                    'alasan_batal' => 'Dibatalkan oleh kasir di kasir POS',
+                ]);
+
+                $transaksi->pembayaran?->update(['status' => 'batal']);
+            }
+
+            return response()->json([
+                'status' => $transaksi->status,
+                'no' => $transaksi->no_transaksi,
             ]);
-
-            $transaksi->pembayaran?->update(['status' => 'batal']);
-        }
-
-        return response()->json([
-            'status' => 'batal',
-            'no' => $transaksi->no_transaksi,
-        ]);
+        });
     }
 
     private function processPayment(array $data, $user): JsonResponse

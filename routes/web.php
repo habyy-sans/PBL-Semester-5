@@ -59,9 +59,9 @@ Route::middleware(['auth', 'role:kasir'])->prefix('kasir')->name('kasir.')->grou
 
     Route::get('/pos', [PosController::class, 'index'])->name('pos');
     Route::post('/pos', [PosController::class, 'store']);
-    Route::get('/pos/status/{id}', [PosController::class, 'status'])->name('pos.status');
-    Route::post('/pos/cancel/{id}', [PosController::class, 'cancel'])->name('pos.cancel');
-    Route::post('/pos/simulate/{id}', [PaymentWebhookController::class, 'simulate'])->name('pos.simulate');
+    Route::get('/pos/status/{id}', [PosController::class, 'status'])->whereNumber('id')->name('pos.status');
+    Route::post('/pos/cancel/{id}', [PosController::class, 'cancel'])->whereNumber('id')->name('pos.cancel');
+    Route::post('/pos/simulate/{id}', [PaymentWebhookController::class, 'simulate'])->whereNumber('id')->name('pos.simulate');
 
     Route::get('/history', [RiwayatController::class, 'index'])->name('history');
 
@@ -82,7 +82,7 @@ Route::middleware(['auth', 'role:ic'])->prefix('ic')->name('ic.')->group(functio
     Route::get('/stock/data', [StockController::class, 'data'])->name('stock.data');
 
     Route::get('/receiving', [ReceivingController::class, 'index'])->name('receiving');
-    Route::post('/receiving/{id}/confirm', [ReceivingController::class, 'confirm'])->name('receiving.confirm');
+    Route::post('/receiving/{id}/confirm', [ReceivingController::class, 'confirm'])->whereNumber('id')->name('receiving.confirm');
 
     Route::get('/waste', [WasteController::class, 'index'])->name('waste');
     Route::get('/waste/items', [WasteController::class, 'items'])->name('waste.items');
@@ -106,7 +106,7 @@ Route::middleware(['auth', 'role:manager'])->prefix('manager')->name('manager.')
     Route::post('/alert/{alertId}/evaluate', [
         DashboardController::class,
         'evaluateWaste',
-    ])->name('alert.evaluate');
+    ])->whereNumber('alertId')->name('alert.evaluate');
 
     Route::view('/restock', 'manager.restock.index')->name('restock');
 
@@ -139,8 +139,9 @@ Route::middleware(['auth', 'role:dc'])->prefix('dc')->name('dc.')->group(functio
 
     Route::get('/shipment', [ShipmentController::class, 'index'])->name('shipment');
     Route::post('/shipment', [ShipmentController::class, 'store'])->name('shipment.store');
-    Route::post('/shipment/{id}/kirim', [ShipmentController::class, 'kirim'])->name('shipment.kirim');
+    Route::post('/shipment/{id}/kirim', [ShipmentController::class, 'kirim'])->whereNumber('id')->name('shipment.kirim');
     Route::post('/shipment/{id}/batalkan', [ShipmentController::class, 'batalkan'])
+        ->whereNumber('id')
         ->name('shipment.batalkan');
 
     // Stok Gudang DC dan Kelola Bahan Baku

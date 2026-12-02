@@ -34,7 +34,7 @@ class CatalogService
                     'name' => $bahan->nama_bahan,
                     'category' => $bahan->kategori,
                     'pack' => $bahan->nama_kemasan,
-                    'size' => (float) $bahan->isi_per_kemasan,
+                    'size' => ($isi = (float) ($bahan->isi_per_kemasan ?? 0)) > 0 ? $isi : 1.0,
                     'unit' => $bahan->satuan,
                     'min' => (float) ($stok->stok_minimum ?? 0),
                     'price' => (float) $bahan->harga_beli,
@@ -56,7 +56,10 @@ class CatalogService
         $menus = [];
 
         MenuProduk::query()
-            ->with(['kategori', 'varian.resep'])
+            ->with([
+                'kategori',
+                'varian' => fn ($q) => $q->orderBy('varian_id')->with('resep'),
+            ])
             ->orderBy('menu_id')
             ->get()
             ->each(function (MenuProduk $menu) use (&$menus) {

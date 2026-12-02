@@ -102,7 +102,7 @@ class RestockController extends Controller
                 );
 
                 $minimumBase = $this->minimumOrderBase($bahan);
-                $isiKemasan = (float) ($bahan->isi_per_kemasan ?: 1);
+                $isiKemasan = $this->positivePackSize($bahan);
 
                 // Kebutuhan dalam jumlah kemasan utuh.
                 $kebutuhanKemasan = (int) ceil(
@@ -168,7 +168,7 @@ class RestockController extends Controller
                 'nama_bahan' => $s->bahan?->nama_bahan ?? '-',
                 'satuan' => $s->bahan?->satuan ?? '-',
                 'nama_kemasan' => $s->bahan?->nama_kemasan ?? '-',
-                'isi_per_kemasan' => (float) ($s->bahan?->isi_per_kemasan ?? 1),
+                'isi_per_kemasan' => $this->positivePackSize($s->bahan),
                 'harga_beli' => (float) ($s->bahan?->harga_beli ?? 0),
                 'stok_aktual' => (float) $s->jumlah_stok,
                 'stok_minimum' => (float) $s->stok_minimum,
@@ -188,7 +188,7 @@ class RestockController extends Controller
                     'nama_bahan' => $bahan->nama_bahan,
                     'satuan' => $bahan->satuan,
                     'nama_kemasan' => $bahan->nama_kemasan,
-                    'isi_per_kemasan' => (float) ($bahan->isi_per_kemasan ?? 1),
+                    'isi_per_kemasan' => $this->positivePackSize($bahan),
                     'harga_beli' => (float) ($bahan->harga_beli ?? 0),
                     'minimum_order_qty' => (int) ($bahan->minimum_order_qty ?? 1),
                 ];
@@ -203,7 +203,7 @@ class RestockController extends Controller
             ->get()
             ->map(function ($d) {
                 $lines = $d->detail->map(function ($dd) {
-                    $isi = (float) ($dd->bahan?->isi_per_kemasan ?? 1);
+                    $isi = $this->positivePackSize($dd->bahan);
 
                     return [
                         'item' => (string) $dd->bahan_id,
@@ -271,6 +271,13 @@ class RestockController extends Controller
                 'count' => count($data['items']),
             ]);
         });
+    }
+
+    private function positivePackSize(?BahanBaku $bahan): float
+    {
+        $isi = (float) ($bahan?->isi_per_kemasan ?? 0);
+
+        return $isi > 0 ? $isi : 1.0;
     }
 
     /**

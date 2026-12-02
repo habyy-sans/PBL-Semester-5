@@ -47,7 +47,7 @@ class InventoryController extends Controller
                         'name' => $bahan->nama_bahan,
                         'category' => $bahan->kategori,
                         'pack' => $bahan->nama_kemasan,
-                        'size' => (float) $bahan->isi_per_kemasan,
+                        'size' => ($isi = (float) ($bahan->isi_per_kemasan ?? 0)) > 0 ? $isi : 1.0,
                         'unit' => $bahan->satuan,
                         'min' => (float) $stok->stok_minimum,
                     ];

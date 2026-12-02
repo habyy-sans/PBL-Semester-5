@@ -44,7 +44,7 @@ class ShipmentController extends Controller
                 'name' => $b->nama_bahan,
                 'category' => $b->kategori,
                 'pack' => $b->nama_kemasan,
-                'size' => (float) ($b->isi_per_kemasan ?? 1),
+                'size' => ($isi = (float) ($b->isi_per_kemasan ?? 0)) > 0 ? $isi : 1.0,
                 'unit' => $b->satuan,
                 'price' => (float) $b->harga_beli,
             ]])

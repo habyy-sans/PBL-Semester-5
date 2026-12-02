@@ -40,9 +40,13 @@ class ReportService
 
         return $this->unitCosts = BahanBaku::query()
             ->get(['bahan_id', 'harga_beli', 'isi_per_kemasan'])
-            ->mapWithKeys(fn ($bahan) => [
-                $bahan->bahan_id => (float) $bahan->harga_beli / max((float) $bahan->isi_per_kemasan, 1),
-            ])
+            ->mapWithKeys(function ($bahan): array {
+                $isi = (float) $bahan->isi_per_kemasan;
+
+                return [
+                    $bahan->bahan_id => (float) $bahan->harga_beli / ($isi > 0 ? $isi : 1.0),
+                ];
+            })
             ->all();
     }
 
@@ -206,7 +210,11 @@ class ReportService
     public function stockMutations(?int $cabangId, ?string $from = null, ?string $to = null): array
     {
         $aggregated = StockMovement::query()
-            ->when($cabangId !== null, fn ($query) => $query->where('cabang_id', $cabangId))
+            ->when(
+                $cabangId !== null,
+                fn ($query) => $query->where('cabang_id', $cabangId),
+                fn ($query) => $query->whereNotNull('cabang_id')
+            )
             ->when($from !== null, fn ($query) => $query->whereDate('tanggal', '>=', $from))
             ->when($to !== null, fn ($query) => $query->whereDate('tanggal', '<=', $to))
             ->selectRaw("bahan_id, SUM(CASE WHEN jenis_mutasi = 'penerimaan_cabang' THEN jumlah ELSE 0 END) AS masuk, SUM(CASE WHEN jenis_mutasi = 'penjualan' THEN jumlah ELSE 0 END) AS keluar, SUM(CASE WHEN jenis_mutasi = 'waste' THEN jumlah ELSE 0 END) AS waste")
