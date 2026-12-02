@@ -26,14 +26,9 @@ class AdminMasterSyncService
             return 0;
         }
 
-        $rows = $bahanIds->map(fn (int $bahanId): array => [
-            'cabang_id' => $cabang->cabang_id,
-            'bahan_id' => $bahanId,
-            'jumlah_stok' => 0,
-            'stok_minimum' => 0,
-        ])->all();
-
-        return DB::table('stok_cabang')->insertOrIgnore($rows);
+        return DB::table('stok_cabang')->insertOrIgnore(
+            $this->buildZeroStockRows('cabang_id', (int) $cabang->cabang_id, 'bahan_id', $bahanIds->all())
+        );
     }
 
     /**
@@ -47,14 +42,9 @@ class AdminMasterSyncService
             return 0;
         }
 
-        $rows = $bahanIds->map(fn (int $bahanId): array => [
-            'dc_id' => $dc->dc_id,
-            'bahan_id' => $bahanId,
-            'jumlah_stok' => 0,
-            'stok_minimum' => 0,
-        ])->all();
-
-        return DB::table('stok_dc')->insertOrIgnore($rows);
+        return DB::table('stok_dc')->insertOrIgnore(
+            $this->buildZeroStockRows('dc_id', (int) $dc->dc_id, 'bahan_id', $bahanIds->all())
+        );
     }
 
     /**
@@ -67,29 +57,17 @@ class AdminMasterSyncService
         $cabangIds = Cabang::query()->pluck('cabang_id');
         $dcIds = Dc::query()->pluck('dc_id');
 
-        $cabangInserted = 0;
-        if ($cabangIds->isNotEmpty()) {
-            $cabangRows = $cabangIds->map(fn (int $cabangId): array => [
-                'cabang_id' => $cabangId,
-                'bahan_id' => $bahan->bahan_id,
-                'jumlah_stok' => 0,
-                'stok_minimum' => 0,
-            ])->all();
+        $cabangInserted = $cabangIds->isNotEmpty()
+            ? DB::table('stok_cabang')->insertOrIgnore(
+                $this->buildZeroStockRows('bahan_id', (int) $bahan->bahan_id, 'cabang_id', $cabangIds->all())
+            )
+            : 0;
 
-            $cabangInserted = DB::table('stok_cabang')->insertOrIgnore($cabangRows);
-        }
-
-        $dcInserted = 0;
-        if ($dcIds->isNotEmpty()) {
-            $dcRows = $dcIds->map(fn (int $dcId): array => [
-                'dc_id' => $dcId,
-                'bahan_id' => $bahan->bahan_id,
-                'jumlah_stok' => 0,
-                'stok_minimum' => 0,
-            ])->all();
-
-            $dcInserted = DB::table('stok_dc')->insertOrIgnore($dcRows);
-        }
+        $dcInserted = $dcIds->isNotEmpty()
+            ? DB::table('stok_dc')->insertOrIgnore(
+                $this->buildZeroStockRows('bahan_id', (int) $bahan->bahan_id, 'dc_id', $dcIds->all())
+            )
+            : 0;
 
         return [
             'cabang' => $cabangInserted,
@@ -115,78 +93,69 @@ class AdminMasterSyncService
 
     public function hasActiveStockForBranch(Cabang $cabang): bool
     {
-        return StokCabang::query()
-            ->where('cabang_id', $cabang->cabang_id)
-            ->where(function (Builder $query): void {
-                $query->where('jumlah_stok', '>', 0)
-                    ->orWhere('stok_minimum', '>', 0);
-            })
-            ->exists();
+        return $this->applyActiveStockFilter(
+            StokCabang::query()->where('cabang_id', $cabang->cabang_id)
+        )->exists();
     }
 
     public function hasActiveStockForDc(Dc $dc): bool
     {
-        return StokDc::query()
-            ->where('dc_id', $dc->dc_id)
-            ->where(function (Builder $query): void {
-                $query->where('jumlah_stok', '>', 0)
-                    ->orWhere('stok_minimum', '>', 0);
-            })
-            ->exists();
+        return $this->applyActiveStockFilter(
+            StokDc::query()->where('dc_id', $dc->dc_id)
+        )->exists();
     }
 
     public function hasActiveStockForIngredient(BahanBaku $bahan): bool
     {
-        $branchHasActive = StokCabang::query()
-            ->where('bahan_id', $bahan->bahan_id)
-            ->where(function (Builder $query): void {
-                $query->where('jumlah_stok', '>', 0)
-                    ->orWhere('stok_minimum', '>', 0);
-            })
-            ->exists();
-
-        if ($branchHasActive) {
-            return true;
-        }
-
-        return StokDc::query()
-            ->where('bahan_id', $bahan->bahan_id)
-            ->where(function (Builder $query): void {
-                $query->where('jumlah_stok', '>', 0)
-                    ->orWhere('stok_minimum', '>', 0);
-            })
-            ->exists();
+        return $this->applyActiveStockFilter(
+            StokCabang::query()->where('bahan_id', $bahan->bahan_id)
+        )->exists()
+            || $this->applyActiveStockFilter(
+                StokDc::query()->where('bahan_id', $bahan->bahan_id)
+            )->exists();
     }
 
     public function pruneZeroStockForBranch(Cabang $cabang): void
     {
-        StokCabang::query()
-            ->where('cabang_id', $cabang->cabang_id)
-            ->where('jumlah_stok', '<=', 0)
-            ->where('stok_minimum', '<=', 0)
-            ->delete();
+        $this->pruneZeroStock(StokCabang::query()->where('cabang_id', $cabang->cabang_id));
     }
 
     public function pruneZeroStockForDc(Dc $dc): void
     {
-        StokDc::query()
-            ->where('dc_id', $dc->dc_id)
-            ->where('jumlah_stok', '<=', 0)
-            ->where('stok_minimum', '<=', 0)
-            ->delete();
+        $this->pruneZeroStock(StokDc::query()->where('dc_id', $dc->dc_id));
     }
 
     public function pruneZeroStockForIngredient(BahanBaku $bahan): void
     {
-        StokCabang::query()
-            ->where('bahan_id', $bahan->bahan_id)
-            ->where('jumlah_stok', '<=', 0)
-            ->where('stok_minimum', '<=', 0)
-            ->delete();
+        $this->pruneZeroStock(StokCabang::query()->where('bahan_id', $bahan->bahan_id));
+        $this->pruneZeroStock(StokDc::query()->where('bahan_id', $bahan->bahan_id));
+    }
 
-        StokDc::query()
-            ->where('bahan_id', $bahan->bahan_id)
-            ->where('jumlah_stok', '<=', 0)
+    /**
+     * @param  array<int, int|string>  $targetIds
+     * @return array<int, array<string, int>>
+     */
+    private function buildZeroStockRows(string $fixedCol, int $fixedId, string $iterCol, array $targetIds): array
+    {
+        return array_map(static fn (int|string $targetId): array => [
+            $fixedCol => $fixedId,
+            $iterCol => (int) $targetId,
+            'jumlah_stok' => 0,
+            'stok_minimum' => 0,
+        ], $targetIds);
+    }
+
+    private function applyActiveStockFilter(Builder $query): Builder
+    {
+        return $query->where(function (Builder $sub): void {
+            $sub->where('jumlah_stok', '>', 0)
+                ->orWhere('stok_minimum', '>', 0);
+        });
+    }
+
+    private function pruneZeroStock(Builder $query): void
+    {
+        $query->where('jumlah_stok', '<=', 0)
             ->where('stok_minimum', '<=', 0)
             ->delete();
     }

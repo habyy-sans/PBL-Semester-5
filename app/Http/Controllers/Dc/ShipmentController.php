@@ -7,6 +7,7 @@ use App\Models\BahanBaku;
 use App\Models\Cabang;
 use App\Models\DetailSuratJalan;
 use App\Models\DraftInstruksi;
+use App\Models\KonfirmasiPenerimaan;
 use App\Models\StockMovement;
 use App\Models\StokDc;
 use App\Models\SuratJalan;
@@ -586,41 +587,11 @@ class ShipmentController extends Controller
     }
 
     /**
-     * Mengambil catatan per bahan dari konfirmasi penerimaan.
-     *
-     * Format kondisi:
-     * "selisih: Nama Bahan: catatan; Bahan Lain: catatan"
-     *
-     * @return array<string, string>
-     */
-    private function notesFromKondisi(?string $kondisi): array
-    {
-        if (
-            $kondisi === null ||
-            ! preg_match('/^(?:selisih|baik): (.+)$/su', $kondisi, $m)
-        ) {
-            return [];
-        }
-
-        $notes = [];
-
-        foreach (explode('; ', $m[1]) as $part) {
-            $pair = explode(': ', $part, 2);
-
-            if (count($pair) === 2) {
-                $notes[trim($pair[0])] = trim($pair[1]);
-            }
-        }
-
-        return $notes;
-    }
-
-    /**
      * Format data Surat Jalan untuk halaman DC.
      */
     private function format(SuratJalan $sj): array
     {
-        $notes = $this->notesFromKondisi(
+        $notes = KonfirmasiPenerimaan::parseItemNotes(
             $sj->konfirmasi?->kondisi
         );
 

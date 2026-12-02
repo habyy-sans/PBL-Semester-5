@@ -228,34 +228,9 @@ class ReceivingController extends Controller
         }
     }
 
-    /**
-     * Catatan per bahan dibaca kembali dari konfirmasi_penerimaan.kondisi
-     * (format: "selisih: Nama Bahan: catatan; Bahan Lain: catatan").
-     *
-     * @return array<string, string>
-     */
-    private function notesFromKondisi(?string $kondisi): array
-    {
-        if ($kondisi === null || ! preg_match('/^(?:selisih|baik): (.+)$/su', $kondisi, $m)) {
-            return [];
-        }
-
-        $notes = [];
-
-        foreach (explode('; ', $m[1]) as $part) {
-            $pair = explode(': ', $part, 2);
-
-            if (count($pair) === 2) {
-                $notes[trim($pair[0])] = trim($pair[1]);
-            }
-        }
-
-        return $notes;
-    }
-
     private function format(SuratJalan $sj): array
     {
-        $notes = $this->notesFromKondisi($sj->konfirmasi?->kondisi);
+        $notes = KonfirmasiPenerimaan::parseItemNotes($sj->konfirmasi?->kondisi);
 
         $items = $sj->detail->map(fn ($d) => [
             'item' => (string) $d->bahan_id,

@@ -46,16 +46,10 @@ class StokDcController extends Controller
     {
         $dcId = $this->dcId();
 
-        $data = $request->validate([
-            'nama_bahan' => ['required', 'string', 'max:150'],
-            'kategori' => ['required', 'string', 'max:100'],
-            'satuan' => ['required', 'string', 'max:30'],
-            'nama_kemasan' => ['required', 'string', 'max:50'],
-            'isi_per_kemasan' => ['required', 'numeric', 'gt:0'],
-            'harga_beli' => ['required', 'numeric', 'gte:0'],
+        $data = $request->validate(array_merge($this->bahanValidationRules(), [
             'stok_awal' => ['required', 'numeric', 'gte:0'],
             'stok_minimum' => ['required', 'numeric', 'gte:0'],
-        ]);
+        ]));
 
         DB::transaction(function () use ($data, $dcId) {
             $bahan = BahanBaku::create([
@@ -101,14 +95,7 @@ class StokDcController extends Controller
     {
         $this->dcId();
 
-        $data = $request->validate([
-            'nama_bahan' => ['required', 'string', 'max:150'],
-            'kategori' => ['required', 'string', 'max:100'],
-            'satuan' => ['required', 'string', 'max:30'],
-            'nama_kemasan' => ['required', 'string', 'max:50'],
-            'isi_per_kemasan' => ['required', 'numeric', 'gt:0'],
-            'harga_beli' => ['required', 'numeric', 'gte:0'],
-        ]);
+        $data = $request->validate($this->bahanValidationRules());
 
         $bahanBaku->update($data);
 
@@ -163,5 +150,20 @@ class StokDcController extends Controller
         return redirect()
             ->route('dc.bahan-baku.index')
             ->with('success', "Stok {$bahanBaku->nama_bahan} berhasil ditambahkan.");
+    }
+
+    /**
+     * @return array<string, array<int, string>>
+     */
+    private function bahanValidationRules(): array
+    {
+        return [
+            'nama_bahan' => ['required', 'string', 'max:150'],
+            'kategori' => ['required', 'string', 'max:100'],
+            'satuan' => ['required', 'string', 'max:30'],
+            'nama_kemasan' => ['required', 'string', 'max:50'],
+            'isi_per_kemasan' => ['required', 'numeric', 'gt:0'],
+            'harga_beli' => ['required', 'numeric', 'gte:0'],
+        ];
     }
 }

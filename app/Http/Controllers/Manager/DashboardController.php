@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Manager;
 
 use App\Http\Controllers\Controller;
 use App\Models\DraftInstruksi;
+use App\Models\KonfirmasiPenerimaan;
 use App\Models\NotifikasiAlert;
 use App\Models\StockMovement;
 use App\Models\StokCabang;
@@ -230,30 +231,6 @@ class DashboardController extends Controller
     }
 
     /**
-     * Catatan per bahan dibaca kembali dari konfirmasi_penerimaan.kondisi
-     *
-     * @return array<string, string>
-     */
-    private function notesFromKondisi(?string $kondisi): array
-    {
-        if ($kondisi === null || ! preg_match('/^(?:selisih|baik): (.+)$/su', $kondisi, $m)) {
-            return [];
-        }
-
-        $notes = [];
-
-        foreach (explode('; ', $m[1]) as $part) {
-            $pair = explode(': ', $part, 2);
-
-            if (count($pair) === 2) {
-                $notes[trim($pair[0])] = trim($pair[1]);
-            }
-        }
-
-        return $notes;
-    }
-
-    /**
      * Surat jalan (pengiriman DC) untuk JS dashboard.
      *
      * @return array<int, array<string, mixed>>
@@ -267,7 +244,7 @@ class DashboardController extends Controller
             ->limit(100)
             ->get()
             ->map(function ($sj) {
-                $notes = $this->notesFromKondisi($sj->konfirmasi?->kondisi);
+                $notes = KonfirmasiPenerimaan::parseItemNotes($sj->konfirmasi?->kondisi);
                 $draftId = $sj->detail->first()?->detailDraft?->draft_id;
 
                 return [

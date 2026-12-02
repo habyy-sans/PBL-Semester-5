@@ -101,12 +101,8 @@ class RestockController extends Controller
                     (float) $stock->stok_minimum - (float) $stock->jumlah_stok
                 );
 
+                $minimumBase = $this->minimumOrderBase($bahan);
                 $isiKemasan = (float) ($bahan->isi_per_kemasan ?: 1);
-
-                $minimumOrder = max(
-                    1,
-                    (int) ($bahan->minimum_order_qty ?? 1)
-                );
 
                 // Kebutuhan dalam jumlah kemasan utuh.
                 $kebutuhanKemasan = (int) ceil(
@@ -114,13 +110,7 @@ class RestockController extends Controller
                 );
 
                 // Terapkan MOQ.
-                $jumlahKemasan = max(
-                    $kebutuhanKemasan,
-                    $minimumOrder
-                );
-
-                // Simpan kembali dalam satuan dasar.
-                $jumlahPesanan = $jumlahKemasan * $isiKemasan;
+                $jumlahPesanan = max($kebutuhanKemasan * $isiKemasan, $minimumBase);
 
                 if ($jumlahPesanan <= 0) {
                     continue;
@@ -184,10 +174,7 @@ class RestockController extends Controller
                 'stok_minimum' => (float) $s->stok_minimum,
                 'kebutuhan' => (float) ($s->stok_minimum - $s->jumlah_stok),
                 'minimum_order_qty' => (int) ($s->bahan?->minimum_order_qty ?? 1),
-                'minimum_order_base' => (
-                    (float) ($s->bahan?->isi_per_kemasan ?? 1)
-                    * (int) ($s->bahan?->minimum_order_qty ?? 1)
-                ),
+                'minimum_order_base' => $s->bahan !== null ? $this->minimumOrderBase($s->bahan) : 1.0,
             ];
         })->values()->all();
 
@@ -259,12 +246,9 @@ class RestockController extends Controller
      */
     public function updateDraft(Request $request): JsonResponse
     {
-        $data = $request->validate([
+        $data = $request->validate(array_merge([
             'draft_id' => ['required', 'integer'],
-            'items' => ['required', 'array', 'min:1'],
-            'items.*.bahan_id' => ['required', 'integer', 'distinct', 'exists:bahan_baku,bahan_id'],
-            'items.*.qty_diminta' => ['required', 'numeric', 'min:0.001'],
-        ]);
+        ], $this->itemValidationRules()));
 
         $user = $request->user();
 
@@ -277,40 +261,7 @@ class RestockController extends Controller
                 ->lockForUpdate()
                 ->firstOrFail();
 
-            $bahanIds = collect($data['items'])
-                ->pluck('bahan_id')
-                ->all();
-
-            $bahanMap = BahanBaku::query()
-                ->whereIn('bahan_id', $bahanIds)
-                ->get()
-                ->keyBy('bahan_id');
-
-            foreach ($data['items'] as $item) {
-                $bahan = $bahanMap->get((int) $item['bahan_id']);
-                abort_if($bahan === null, 404);
-
-                $this->validateOrderQuantity(
-                    $bahan,
-                    (float) $item['qty_diminta']
-                );
-
-                DetailDraftInstruksi::query()->updateOrCreate(
-                    [
-                        'draft_id' => $draft->draft_id,
-                        'bahan_id' => $item['bahan_id'],
-                    ],
-                    [
-                        'qty_diminta' => (float) $item['qty_diminta'],
-                    ]
-                );
-            }
-
-            // Hapus detail yang dikeluarkan Manager dari draft.
-            DetailDraftInstruksi::query()
-                ->where('draft_id', $draft->draft_id)
-                ->whereNotIn('bahan_id', $bahanIds)
-                ->delete();
+            $this->syncDraftDetails($draft, $data['items'], pruneMissing: true);
 
             return response()->json([
                 'message' => 'Perubahan draft berhasil disimpan.',
@@ -320,6 +271,55 @@ class RestockController extends Controller
                 'count' => count($data['items']),
             ]);
         });
+    }
+
+    /**
+     * @return array<string, array<int, string>>
+     */
+    private function itemValidationRules(): array
+    {
+        return [
+            'items' => ['required', 'array', 'min:1'],
+            'items.*.bahan_id' => ['required', 'integer', 'distinct', 'exists:bahan_baku,bahan_id'],
+            'items.*.qty_diminta' => ['required', 'numeric', 'min:0.001'],
+        ];
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $items
+     */
+    private function syncDraftDetails(DraftInstruksi $draft, array $items, bool $pruneMissing): void
+    {
+        $bahanIds = collect($items)->pluck('bahan_id')->all();
+
+        $bahanMap = BahanBaku::query()
+            ->whereIn('bahan_id', $bahanIds)
+            ->get()
+            ->keyBy('bahan_id');
+
+        foreach ($items as $item) {
+            $bahan = $bahanMap->get((int) $item['bahan_id']);
+            abort_if($bahan === null, 404);
+
+            $this->validateOrderQuantity($bahan, (float) $item['qty_diminta']);
+
+            DetailDraftInstruksi::query()->updateOrCreate(
+                [
+                    'draft_id' => $draft->draft_id,
+                    'bahan_id' => $item['bahan_id'],
+                ],
+                [
+                    'qty_diminta' => (float) $item['qty_diminta'],
+                ]
+            );
+        }
+
+        if ($pruneMissing) {
+            DetailDraftInstruksi::query()
+                ->where('draft_id', $draft->draft_id)
+                ->whereNotIn('bahan_id', $bahanIds)
+                ->delete();
+        }
     }
 
     /**
@@ -385,14 +385,11 @@ class RestockController extends Controller
      */
     public function approve(Request $request): JsonResponse
     {
-        $data = $request->validate([
+        $data = $request->validate(array_merge([
             'draft_id' => ['nullable', 'integer'],
-            'items' => ['required', 'array', 'min:1'],
-            'items.*.bahan_id' => ['required', 'integer', 'distinct', 'exists:bahan_baku,bahan_id'],
-            'items.*.qty_diminta' => ['required', 'numeric', 'min:0.001'],
             'asal' => ['required', 'in:otomatis,manual'],
             'reason' => ['nullable', 'string', 'max:255'],
-        ]);
+        ], $this->itemValidationRules()));
 
         $user = $request->user();
 
@@ -410,39 +407,7 @@ class RestockController extends Controller
                     abort(422, 'Sumber draft tidak sesuai.');
                 }
 
-                $bahanIds = collect($data['items'])
-                    ->pluck('bahan_id')
-                    ->all();
-
-                $bahanMap = BahanBaku::query()
-                    ->whereIn('bahan_id', $bahanIds)
-                    ->get()
-                    ->keyBy('bahan_id');
-
-                foreach ($data['items'] as $item) {
-                    $bahan = $bahanMap->get((int) $item['bahan_id']);
-                    abort_if($bahan === null, 404);
-
-                    $this->validateOrderQuantity(
-                        $bahan,
-                        (float) $item['qty_diminta']
-                    );
-
-                    DetailDraftInstruksi::query()->updateOrCreate(
-                        [
-                            'draft_id' => $draft->draft_id,
-                            'bahan_id' => $item['bahan_id'],
-                        ],
-                        [
-                            'qty_diminta' => (float) $item['qty_diminta'],
-                        ]
-                    );
-                }
-
-                DetailDraftInstruksi::query()
-                    ->where('draft_id', $draft->draft_id)
-                    ->whereNotIn('bahan_id', $bahanIds)
-                    ->delete();
+                $this->syncDraftDetails($draft, $data['items'], pruneMissing: true);
 
                 // Ubah status draft yang sama menjadi disetujui.
                 $draft->update([
@@ -466,26 +431,7 @@ class RestockController extends Controller
                     'tanggal_persetujuan' => now(),
                 ]);
 
-                $bahanMap = BahanBaku::query()
-                    ->whereIn('bahan_id', collect($data['items'])->pluck('bahan_id')->all())
-                    ->get()
-                    ->keyBy('bahan_id');
-
-                foreach ($data['items'] as $item) {
-                    $bahan = $bahanMap->get((int) $item['bahan_id']);
-                    abort_if($bahan === null, 404);
-
-                    $this->validateOrderQuantity(
-                        $bahan,
-                        (float) $item['qty_diminta']
-                    );
-
-                    DetailDraftInstruksi::query()->create([
-                        'draft_id' => $draft->draft_id,
-                        'bahan_id' => $item['bahan_id'],
-                        'qty_diminta' => (float) $item['qty_diminta'],
-                    ]);
-                }
+                $this->syncDraftDetails($draft, $data['items'], pruneMissing: false);
             }
 
             NotifikasiAlert::query()->create([

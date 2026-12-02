@@ -170,11 +170,9 @@ class NotificationService
         $code = $this->shipmentCode($sj);
         $origin = $sj->dc?->nama_dc ?? 'Distribution Center';
 
-        $names = $sj->detail->map(fn ($d) => $d->bahan?->nama_bahan)->filter()->values();
-        $rest = $names->count() - 3;
-        $items = $names->isEmpty()
-            ? ''
-            : ' Isi: '.$names->take(3)->implode(', ').($rest > 0 ? " (+{$rest} lainnya)" : '').'.';
+        $names = $sj->detail->map(fn ($d) => $d->bahan?->nama_bahan)->filter()->values()->all();
+        $summary = $this->formatItemSummary($names);
+        $items = $summary === '' ? '' : " Isi: {$summary}.";
 
         return $this->send(
             $this->recipients('ic', (int) $sj->cabang_id),
@@ -287,8 +285,7 @@ class NotificationService
     {
         $branch = Cabang::query()->whereKey($cabangId)->value('nama_cabang') ?? 'cabang';
 
-        $rest = count($lines) - 3;
-        $summary = implode(', ', array_slice($lines, 0, 3)).($rest > 0 ? " (+{$rest} lainnya)" : '');
+        $summary = $this->formatItemSummary($lines);
 
         return $this->send(
             $this->recipients('manager', $cabangId),
@@ -314,6 +311,21 @@ class NotificationService
     private function shipmentCode(SuratJalan $sj): string
     {
         return sprintf('#SJ-%03d', $sj->surat_jalan_id);
+    }
+
+    /**
+     * @param  array<int, string>  $items
+     */
+    private function formatItemSummary(array $items, int $limit = 3): string
+    {
+        if ($items === []) {
+            return '';
+        }
+
+        $rest = count($items) - $limit;
+
+        return implode(', ', array_slice($items, 0, $limit))
+            .($rest > 0 ? " (+{$rest} lainnya)" : '');
     }
 
     private function num(float $value): string
