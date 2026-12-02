@@ -6,8 +6,9 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Storage;
 
-#[Fillable(['kategori_menu_id', 'nama_menu', 'harga_jual', 'emoji'])]
+#[Fillable(['kategori_menu_id', 'nama_menu', 'harga_jual', 'emoji', 'gambar'])]
 class MenuProduk extends Model
 {
     protected $table = 'menu_produk';
@@ -24,6 +25,14 @@ class MenuProduk extends Model
         return [
             'harga_jual' => 'decimal:2',
         ];
+    }
+
+    /**
+     * URL publik gambar menu, atau null kalau belum ada gambar.
+     */
+    public function getGambarUrlAttribute(): ?string
+    {
+        return $this->gambar ? Storage::disk('public')->url($this->gambar) : null;
     }
 
     public function kategori(): BelongsTo

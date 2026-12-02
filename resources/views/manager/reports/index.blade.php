@@ -5,6 +5,58 @@
 
 @section('content')
 
+@php
+    /**
+     * Format angka stok sesuai satuan bahan.
+     * - gram / kg   -> "5 kg 500 gr"
+     * - ml / liter  -> "5 L 200 ml"
+     * - lainnya     -> "200 pcs" (angka + satuan apa adanya)
+     */
+    $formatQty = function ($value, ?string $satuan = null): string {
+        $qty = (float) $value;
+        $negatif = $qty < 0;
+        $qty = abs($qty);
+        $unit = strtolower(trim((string) $satuan));
+
+        // Angka biasa: pemisah ribuan titik, desimal koma, nol di belakang koma dibuang.
+        $angka = function (float $n): string {
+            $teks = number_format($n, 2, ',', '.');
+            return rtrim(rtrim($teks, '0'), ',');
+        };
+
+        // Pecah total satuan kecil menjadi "X besar Y kecil".
+        $pecah = function (float $total, string $besar, string $kecil): string {
+            $total = (int) round($total);
+            $b = intdiv($total, 1000);
+            $k = $total % 1000;
+
+            if ($b > 0 && $k > 0) {
+                return number_format($b, 0, ',', '.') . " {$besar} {$k} {$kecil}";
+            }
+
+            if ($b > 0) {
+                return number_format($b, 0, ',', '.') . " {$besar}";
+            }
+
+            return "{$k} {$kecil}";
+        };
+
+        if (in_array($unit, ['g', 'gr', 'gram', 'grm'], true)) {
+            $teks = $pecah($qty, 'kg', 'gr');
+        } elseif (in_array($unit, ['kg', 'kilogram'], true)) {
+            $teks = $pecah($qty * 1000, 'kg', 'gr');
+        } elseif (in_array($unit, ['ml', 'mililiter', 'milliliter'], true)) {
+            $teks = $pecah($qty, 'L', 'ml');
+        } elseif (in_array($unit, ['l', 'lt', 'liter', 'litre'], true)) {
+            $teks = $pecah($qty * 1000, 'L', 'ml');
+        } else {
+            $teks = $angka($qty) . ($unit !== '' ? ' ' . $unit : '');
+        }
+
+        return ($negatif ? '-' : '') . $teks;
+    };
+@endphp
+
 <div class="dash-wrapper report-page">
 
     {{-- HEADER PERIODE LAPORAN --}}
@@ -296,20 +348,20 @@
                             </td>
 
                             <td class="text-right">
-                                {{ number_format($row['masuk'], 3, ',', '.') }}
+                                {{ $formatQty($row['masuk'], $row['satuan'] ?? '') }}
                             </td>
 
                             <td class="text-right">
-                                {{ number_format($row['keluar'], 3, ',', '.') }}
+                                {{ $formatQty($row['keluar'], $row['satuan'] ?? '') }}
                             </td>
 
                             <td class="text-right report-danger-text">
-                                {{ number_format($row['waste'], 3, ',', '.') }}
+                                {{ $formatQty($row['waste'], $row['satuan'] ?? '') }}
                             </td>
 
                             <td class="text-right">
                                 <strong>
-                                    {{ number_format($row['stok_saat_ini'], 3, ',', '.') }}
+                                    {{ $formatQty($row['stok_saat_ini'], $row['satuan'] ?? '') }}
                                 </strong>
                             </td>
                         </tr>

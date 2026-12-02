@@ -20,12 +20,18 @@
             }
         }
     } elseif ($hasOptionalRecipe) {
-        $initialRecipeRows = [['bahan_id' => '', 'jumlah_bahan' => '']];
+        // Saat edit: isi dengan resep yang sudah tersimpan. Saat tambah: satu baris kosong.
+        $initialRecipeRows = ! empty($existingRecipeRows)
+            ? $existingRecipeRows
+            : [['bahan_id' => '', 'jumlah_bahan' => '']];
     }
 
-    $initialDefaultVariant = $errors->any()
-        ? (bool) old('buat_varian_default')
-        : (bool) old('buat_varian_default', true);
+    // Saat edit, bagian resep selalu tampil (tidak ada checkbox "buat varian default").
+    $initialDefaultVariant = $record !== null
+        ? true
+        : ($errors->any()
+            ? (bool) old('buat_varian_default')
+            : (bool) old('buat_varian_default', true));
     $initialSellingPrice = (float) old('harga_jual', $record?->harga_jual ?? 0);
 @endphp
 <section class="page active admin-panel">
@@ -52,6 +58,7 @@
 
         <form
             method="POST"
+            enctype="multipart/form-data"
             action="{{ $record ? route($routeName.'.update', $record->getKey()) : route($routeName.'.store') }}"
             data-prevent-double-submit
             @if ($hasRecipeRepeater)
@@ -95,7 +102,7 @@
                             : (bool) old($name, $field['default'] ?? false);
                     @endphp
 
-                    <div class="admin-form-field {{ in_array($type, ['textarea', 'checkbox'], true) ? 'full-width' : '' }}">
+                    <div class="admin-form-field {{ in_array($type, ['textarea', 'checkbox', 'image'], true) ? 'full-width' : '' }}">
                         @if ($type === 'checkbox')
                             <div class="admin-checkbox-row">
                                 <input
@@ -188,8 +195,13 @@
                 <div class="admin-optional-recipe" x-show="isEnabled" x-cloak>
                     <div class="admin-optional-recipe-head">
                         <div>
-                            <h4>Resep Awal Varian "Regular" (Opsional)</h4>
-                            <p>Langsung tentukan seluruh bahan baku per porsi di sini, atau kosongkan bila ingin diisi nanti melalui halaman Resep Menu.</p>
+                            @if ($record)
+                                <h4>Resep Varian "{{ $recipeVariantName ?? 'Regular' }}"</h4>
+                                <p>Ubah bahan baku per porsi di sini. Untuk mengosongkan seluruh resep, gunakan halaman Resep Menu.</p>
+                            @else
+                                <h4>Resep Awal Varian "Regular" (Opsional)</h4>
+                                <p>Langsung tentukan seluruh bahan baku per porsi di sini, atau kosongkan bila ingin diisi nanti melalui halaman Resep Menu.</p>
+                            @endif
                         </div>
 
                         <div class="admin-optional-recipe-summary tabular-nums" x-show="validRows().length > 0">
