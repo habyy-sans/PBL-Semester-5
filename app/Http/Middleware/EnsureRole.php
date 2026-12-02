@@ -26,6 +26,12 @@ class EnsureRole
             $request->session()->invalidate();
             $request->session()->regenerateToken();
 
+            if ($request->expectsJson() || $request->is('api/*')) {
+                return response()->json([
+                    'message' => 'Akun Anda nonaktif. Hubungi Admin.',
+                ], 401);
+            }
+
             return redirect()->route('login')->withErrors([
                 'identifier' => 'Akun Anda nonaktif. Hubungi Admin.',
             ]);

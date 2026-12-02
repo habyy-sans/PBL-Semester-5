@@ -73,12 +73,12 @@
             <table class="table-fixed">
                 <colgroup>
                     <col style="width: 12%">
-                    <col style="width: 25%">
-                    <col style="width: 11%">
+                    <col style="width: 22%">
+                    <col style="width: 10%">
                     <col style="width: 9%">
-                    <col style="width: 16%">
-                    <col style="width: 23%">
                     <col style="width: 15%">
+                    <col style="width: 20%">
+                    <col style="width: 12%">
                 </colgroup>
                 <thead>
                     <tr>
@@ -113,7 +113,6 @@
     };
 
     const CSRF  = document.querySelector('meta[name="csrf-token"]')?.content || '';
-    const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 
     const STATUS = {
         approval:   { label: 'Menunggu Approval',     cls: 'warning' },
@@ -145,14 +144,11 @@
 
     // ---------- STATE (diisi dari backend) ----------
     let ITEMS      = {};     // info bahan, kunci = bahan_id
-    let draftItems = [];     // usulan restock real-time (stok < minimum)
     let orders     = [];     // riwayat instruksi (draft_instruksi)
 
     let keyword  = '';
     let fStatus  = 'semua';
     let fSource  = 'semua';
-
-    let draftQty = {};       // jumlah kemasan per bahan pada draft otomatis
 
     // reorder manual (dialog)
     let mLines  = {};
@@ -161,24 +157,6 @@
     let mReason = REASONS[0];
     let mNote   = '';
     let deepLinkHandled = false;
-
-    // 3430 ml (isi 700) => "4 Kotak 630 ml"
-    const fmtStock = (item, amount) => {
-        if (!item) return String(amount);
-        const size = Number(item.isi_per_kemasan) || 1;
-        if (size <= 1) return `${amount.toLocaleString('id-ID')} ${item.satuan}`;
-        const p = Math.floor(amount / size);
-        const r = Math.round((amount - p * size) * 100) / 100;
-        return `${p.toLocaleString('id-ID')} ${item.nama_kemasan}` + (r ? ` ${r.toLocaleString('id-ID')} ${item.satuan}` : '');
-    };
-
-    const today = () => {
-        const d = new Date();
-        return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
-    };
-
-    // kebutuhan (satuan dasar) dibulatkan ke atas ke kemasan utuh
-    const suggestPacks = i => Math.max(1, Math.ceil(i.kebutuhan / (Number(i.isi_per_kemasan) || 1)));
 
     const orderCost = o =>
     o.items.reduce((s, l) => s + l.qty * l.harga_beli, 0);
@@ -220,9 +198,6 @@ async function loadData() {
         ITEMS[String(i.bahan_id)] = i;
     });
 
-    // Daftar stok menipis tetap khusus untuk restock otomatis.
-    draftItems = json.items;
-
     // Daftar instruksi sepenuhnya berasal dari database.
     orders = json.orders || [];
 
@@ -234,10 +209,24 @@ async function loadData() {
 
     if (!deepLinkHandled) {
         deepLinkHandled = true;
-        const draftId = new URLSearchParams(window.location.search).get('draft_id');
+        const params = new URLSearchParams(window.location.search);
+        const draftId = params.get('draft_id');
+        const bahanId = params.get('bahan_id');
 
         if (draftId) {
             showDraft(draftId);
+        } else if (bahanId && ITEMS[String(bahanId)]) {
+            const matchingDraft = orders.find(o =>
+                o.status === 'approval' &&
+                Array.isArray(o.items) &&
+                o.items.some(line => String(line.item) === String(bahanId))
+            );
+            if (matchingDraft) {
+                showDraft(matchingDraft.id);
+            } else {
+                mPick = String(bahanId);
+                showManual();
+            }
         }
     }
 }
@@ -315,7 +304,7 @@ async function loadData() {
     const closeModal = () => $('modalRoot').innerHTML = '';
 
     function flash(msg, ok = true) {
-        $('flashRoot').innerHTML = `<div class="flash-success" style="${ok ? '' : 'background:#fdecea;color:#b3261e'}">${msg}</div>`;
+        $('flashRoot').innerHTML = `<div class="flash-success" style="${ok ? '' : 'background:#fdecea;color:#b3261e'}">${esc(msg)}</div>`;
         setTimeout(() => $('flashRoot').innerHTML = '', 5000);
         window.scrollTo({ top: 0, behavior: 'smooth' });
     }
@@ -374,7 +363,7 @@ async function loadData() {
 
         openModal(`
             <div class="modal-box wide" style="max-width:680px">
-                <h4>Review Draft ${order.no}</h4>
+                <h4>Review Draft ${esc(order.no)}</h4>
                 <p>Periksa dan sesuaikan jumlah bahan sebelum menyetujui instruksi pengiriman ke DC.</p>
 
                 <div class="info-note">
@@ -396,22 +385,22 @@ async function loadData() {
                         ${order.items.map(line => `
                             <tr>
                                 <td style="min-width:210px">
-                                    <strong>${line.name}</strong>
+                                    <strong>${esc(line.name)}</strong>
 
                                     <div style="font-size:11px;color:#8b735f;margin-top:5px">
-                                        1 ${line.pack} =
+                                        1 ${esc(line.pack)} =
                                         ${Number(line.isi_per_kemasan).toLocaleString('id-ID')}
-                                        ${line.satuan}
+                                        ${esc(line.satuan)}
                                     </div>
 
                                     <div style="font-size:11px;color:#8b735f;margin-top:3px">
-                                        Harga beli per ${line.pack}:
+                                        Harga beli per ${esc(line.pack)}:
                                         <strong>${rp(line.harga_beli)}</strong>
                                     </div>
 
                                     <div style="font-size:11px;color:#8b735f;margin-top:3px">
                                         Minimum pemesanan:
-                                        <strong>${line.minimum_order_qty || 1} ${line.pack}</strong>
+                                        <strong>${line.minimum_order_qty || 1} ${esc(line.pack)}</strong>
                                     </div>
                                 </td>
 
@@ -422,10 +411,10 @@ async function loadData() {
                                             min="${line.minimum_order_qty || 1}"
                                             step="1"
                                             class="table-input"
-                                            data-review-qty="${line.item}"
+                                            data-review-qty="${esc(line.item)}"
                                             value="${reviewQty[line.item]}"
                                         >
-                                        <span class="form-unit">${line.pack}</span>
+                                        <span class="form-unit">${esc(line.pack)}</span>
                                     </div>
 
                                     <div style="font-size:11px;color:#8b735f;margin-top:5px">
@@ -434,12 +423,12 @@ async function loadData() {
                                             reviewQty[line.item] *
                                             Number(line.isi_per_kemasan)
                                         ).toLocaleString('id-ID')}
-                                        ${line.satuan}
+                                        ${esc(line.satuan)}
                                     </div>
                                 </td>
 
                                 <td style="text-align:right;white-space:nowrap">
-                                    <strong id="review-sub-${line.item}">
+                                    <strong id="review-sub-${esc(line.item)}">
                                         ${rp(reviewSubtotal(line))}
                                     </strong>
                                 </td>
@@ -559,17 +548,17 @@ async function loadData() {
             const name = l.name || it.nama_bahan || '-';
             return `
             <tr>
-                <td><strong>${name}</strong></td>
-                <td>${l.qty} ${pack}</td>
-                <td>${l.qty_base.toLocaleString('id-ID')} ${it.satuan || ''}</td>
+                <td><strong>${esc(name)}</strong></td>
+                <td>${l.qty} ${esc(pack)}</td>
+                <td>${l.qty_base.toLocaleString('id-ID')} ${esc(it.satuan || '')}</td>
                 <td style="text-align:right">${rp(l.qty * l.harga_beli)}</td>
             </tr>`;
         }).join('');
 
         openModal(`
             <div class="modal-box wide" style="max-width:680px">
-                <h4>Instruksi Pengiriman ${o.no}</h4>
-                <p>${o.date} · ${o.source === 'otomatis' ? 'Otomatis dari alert restock' : 'Reorder manual'}</p>
+                <h4>Instruksi Pengiriman ${esc(o.no)}</h4>
+                <p>${esc(o.date)} · ${o.source === 'otomatis' ? 'Otomatis dari alert restock' : 'Reorder manual'}</p>
 
                 <div class="table-wrapper" style="margin-top:12px">
                     <table>
@@ -610,7 +599,7 @@ async function loadData() {
         const options = Object.entries(ITEMS)
         .sort((a, b) => a[1].nama_bahan.localeCompare(b[1].nama_bahan))
         .map(([k, i]) => `
-            <option value="${k}" ${k === mPick ? 'selected' : ''}>
+            <option value="${esc(k)}" ${k === mPick ? 'selected' : ''}>
                 ${esc(i.nama_bahan)} (${esc(i.nama_kemasan)}) — MOQ ${i.minimum_order_qty || 1}
             </option>
         `)
@@ -629,7 +618,7 @@ async function loadData() {
                         <button type="button" class="outline-button" data-madd>Tambah</button>
                     </div>
                     <div class="form-hint">
-                        MOQ: ${ITEMS[mPick]?.minimum_order_qty || 1} ${ITEMS[mPick]?.nama_kemasan || ''}
+                        MOQ: ${ITEMS[mPick]?.minimum_order_qty || 1} ${esc(ITEMS[mPick]?.nama_kemasan || '')}
                     </div>
                 </div>
 
@@ -637,17 +626,17 @@ async function loadData() {
                     <div class="summary-title">DAFTAR BAHAN</div>
                     ${keys.length ? keys.map(k => `
                     <div class="form-row" style="margin-bottom:8px">
-                        <span style="flex:1;font-size:10px">${ITEMS[k].nama_bahan}</span>
+                        <span style="flex:1;font-size:10px">${esc(ITEMS[k].nama_bahan)}</span>
                         <input
                             type="number"
                             min="${ITEMS[k].minimum_order_qty || 1}"
                             step="1"
                             class="table-input qty"
-                            data-mqty="${k}"
+                            data-mqty="${esc(k)}"
                             value="${mLines[k]}"
                         >
-                        <span class="form-unit">${ITEMS[k].nama_kemasan}</span>
-                        <button type="button" class="outline-button btn-sm" data-mremove="${k}">Hapus</button>
+                        <span class="form-unit">${esc(ITEMS[k].nama_kemasan)}</span>
+                        <button type="button" class="outline-button btn-sm" data-mremove="${esc(k)}">Hapus</button>
                     </div>`).join('') : '<div class="form-hint">Belum ada bahan dipilih.</div>'}
                     <div class="summary-line"><span><b>Estimasi biaya</b></span><span><b id="mTotal">${rp(mTotal())}</b></span></div>
                 </div>
@@ -655,13 +644,13 @@ async function loadData() {
                 <div class="form-field">
                     <label class="form-label">Alasan</label>
                     <select id="mReason" class="form-input">
-                        ${REASONS.map(r => `<option ${r === mReason ? 'selected' : ''}>${r}</option>`).join('')}
+                        ${REASONS.map(r => `<option ${r === mReason ? 'selected' : ''}>${esc(r)}</option>`).join('')}
                     </select>
                 </div>
 
                 <div class="form-field">
                     <label class="form-label">Catatan (opsional)</label>
-                    <textarea id="mNote" class="form-input" placeholder="Tulis catatan untuk DC...">${mNote}</textarea>
+                    <textarea id="mNote" class="form-input" placeholder="Tulis catatan untuk DC...">${esc(mNote)}</textarea>
                 </div>
 
                 <div class="modal-actions">

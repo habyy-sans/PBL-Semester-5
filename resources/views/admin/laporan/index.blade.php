@@ -294,11 +294,3 @@
     </div>
 </section>
 @endsection
-
-@push('scripts')
-<script>
-    document.querySelectorAll('[data-auto-submit]').forEach((select) => {
-        select.addEventListener('change', () => select.form?.submit());
-    });
-</script>
-@endpush

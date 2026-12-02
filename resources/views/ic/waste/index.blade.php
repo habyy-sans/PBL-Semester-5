@@ -459,8 +459,6 @@
 
 @push('scripts')
 <script>
-    // DEMO: data dari blok @php di atas. Nanti diganti data dari database,
-    // dan save() diganti request ke backend (stok berkurang + alert Manager dibuat di server).
     function wastePage() {
 
         const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
@@ -778,8 +776,8 @@
                     if (menusRes.ok) {
                         this.menus = await menusRes.json();
                     }
-                } catch (e) {
-                    console.warn('Gagal memuat katalog dari backend:', e);
+                } catch {
+                    // Katalog backend opsional saat gagal jaringan.
                 }
             },
 

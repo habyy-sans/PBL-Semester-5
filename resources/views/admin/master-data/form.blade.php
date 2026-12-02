@@ -6,6 +6,7 @@
 @section('content')
 @php
     $hasOptionalRecipe = isset($recipeIngredients);
+    $hasRecipeRepeater = $hasOptionalRecipe && $recipeIngredients !== [];
     $oldRecipeItems = old('recipe_items');
     $initialRecipeRows = [];
 
@@ -60,7 +61,7 @@
             enctype="multipart/form-data"
             action="{{ $record ? route($routeName.'.update', $record->getKey()) : route($routeName.'.store') }}"
             data-prevent-double-submit
-            @if ($hasOptionalRecipe)
+            @if ($hasRecipeRepeater)
                 x-data="{
                     ...createRecipeState({
                         inputName: 'recipe_items',
@@ -71,6 +72,15 @@
                         initialRows: @js($initialRecipeRows),
                         serverErrors: @js($errors->getMessages()),
                     }),
+                }"
+            @elseif ($hasOptionalRecipe)
+                x-data="{
+                    isEnabled: @js($initialDefaultVariant),
+                    sellingPrice: @js($initialSellingPrice),
+                    validRows() { return []; },
+                    totalHpp() { return 0; },
+                    estimatedMargin() { return 0; },
+                    formatRupiah() { return 'Rp0'; },
                 }"
             @endif
         >
@@ -149,66 +159,6 @@
                                     aria-invalid="{{ $hasError ? 'true' : 'false' }}"
                                     @required($field['required'] ?? false)
                                 >{{ $value }}</textarea>
-                            @elseif ($type === 'image')
-                                @php $currentImage = $record?->gambar_url; @endphp
-                                <div
-                                    class="admin-image-upload"
-                                    x-data="{ preview: @js($currentImage), removed: false }"
-                                >
-                                    <div class="admin-image-preview" :class="{ 'is-empty': ! preview || removed }">
-                                        <template x-if="preview && ! removed">
-                                            <img :src="preview" alt="Pratinjau gambar menu">
-                                        </template>
-                                        <div class="admin-image-placeholder" x-show="! preview || removed">
-                                            <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
-                                            <span>Belum ada gambar</span>
-                                        </div>
-                                    </div>
-
-                                    <div class="admin-image-controls">
-                                        <input
-                                            id="field-{{ $name }}"
-                                            class="admin-image-input"
-                                            type="file"
-                                            name="{{ $name }}"
-                                            accept="image/png,image/jpeg,image/webp"
-                                            aria-invalid="{{ $hasError ? 'true' : 'false' }}"
-                                            @change="
-                                                const file = $event.target.files[0];
-                                                if (! file) { return; }
-                                                if (file.size > 2 * 1024 * 1024) {
-                                                    alert('Ukuran gambar maksimal 2 MB.');
-                                                    $event.target.value = '';
-                                                    return;
-                                                }
-                                                preview = URL.createObjectURL(file);
-                                                removed = false;
-                                            "
-                                        >
-
-                                        @if ($currentImage)
-                                            <label class="admin-image-remove">
-                                                <input type="checkbox" name="hapus_gambar" value="1" x-model="removed">
-                                                <span>Hapus gambar saat ini</span>
-                                            </label>
-                                        @endif
-                                    </div>
-                                </div>
-                            @elseif ($name === 'jumlah_bahan' && isset($bahanUnits))
-                                <div class="admin-input-with-unit">
-                                    <input
-                                        id="field-{{ $name }}"
-                                        type="number"
-                                        name="{{ $name }}"
-                                        value="{{ $value }}"
-                                        min="{{ $field['min'] ?? 0 }}"
-                                        @if (isset($field['max'])) max="{{ $field['max'] }}" @endif
-                                        step="{{ $field['step'] ?? 'any' }}"
-                                        aria-invalid="{{ $hasError ? 'true' : 'false' }}"
-                                        @required($field['required'] ?? false)
-                                    >
-                                    <span class="admin-unit-chip" id="resep-unit-preview">satuan</span>
-                                </div>
                             @else
                                 <input
                                     id="field-{{ $name }}"
@@ -284,16 +234,3 @@
     </div>
 </section>
 @endsection
-
-@push('scripts')
-<script>
-    document.querySelectorAll('[data-prevent-double-submit]').forEach((form) => {
-        form.addEventListener('submit', () => {
-            const btn = form.querySelector('button[type="submit"]');
-            if (btn) {
-                btn.disabled = true;
-            }
-        });
-    });
-</script>
-@endpush

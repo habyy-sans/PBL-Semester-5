@@ -7,7 +7,8 @@
     Daftar icon yang dipakai ada di resources/icons/icons.json
 --}}
 @php
-    $icons = json_decode(file_get_contents(resource_path('icons/icons.json')), true);
+    static $icons = null;
+    $icons ??= json_decode(file_get_contents(resource_path('icons/icons.json')), true);
 @endphp
 
 <svg

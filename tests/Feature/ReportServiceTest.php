@@ -191,7 +191,7 @@ class ReportServiceTest extends TestCase
         StokCabang::query()->create([
             'cabang_id' => $this->cabangId,
             'bahan_id' => $this->bahanSusuId,
-            'jumlah_stok' => 100,
+            'jumlah_stok' => 10,
             'stok_minimum' => 10,
         ]);
 

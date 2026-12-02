@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\StockMovement;
 use App\Services\CatalogService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\View\View;
 
@@ -24,8 +25,7 @@ class MutationController extends Controller
     /**
      * Halaman Histori Mutasi Stok (IC).
      *
-     * Data dari tabel stock_movements milik cabang IC yang login, dikirim ke
-     * view dengan format yang sama persis seperti data demo lama
+     * Data dari tabel stock_movements milik cabang IC yang login
      * (type masuk/keluar/waste, lines bertanda +/-).
      */
     public function index(Request $request): View
@@ -148,7 +148,7 @@ class MutationController extends Controller
         }
     }
 
-    private function localTime(StockMovement $movement)
+    private function localTime(StockMovement $movement): Carbon
     {
         return $movement->tanggal->copy()->timezone(self::TIMEZONE);
     }

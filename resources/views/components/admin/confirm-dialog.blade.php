@@ -30,38 +30,3 @@
         </div>
     </form>
 </dialog>
-
-@pushOnce('scripts')
-<script>
-    document.addEventListener('click', (event) => {
-        const closeTrigger = event.target.closest('[data-dialog-close]');
-        if (closeTrigger) {
-            const targetDialog = document.getElementById(closeTrigger.dataset.dialogClose);
-            if (targetDialog && typeof targetDialog.close === 'function') {
-                targetDialog.close();
-            }
-            return;
-        }
-
-        if (event.target.tagName === 'DIALOG' && event.target.open) {
-            const rect = event.target.getBoundingClientRect();
-            const clickedInside = event.clientX >= rect.left
-                && event.clientX <= rect.right
-                && event.clientY >= rect.top
-                && event.clientY <= rect.bottom;
-            if (!clickedInside) {
-                event.target.close();
-            }
-        }
-    });
-
-    document.addEventListener('submit', (event) => {
-        if (event.target.closest('dialog.admin-confirm-dialog')) {
-            const submitBtn = event.target.querySelector('button[type="submit"]');
-            if (submitBtn) {
-                submitBtn.disabled = true;
-            }
-        }
-    });
-</script>
-@endPushOnce

@@ -49,4 +49,9 @@ class Cabang extends Model
     {
         return $this->hasMany(NotifikasiAlert::class, 'cabang_id');
     }
+
+    public function stockMovements(): HasMany
+    {
+        return $this->hasMany(StockMovement::class, 'cabang_id');
+    }
 }

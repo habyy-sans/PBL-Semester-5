@@ -84,6 +84,7 @@ class CabangController extends MasterDataController
         'draftInstruksi',
         'wasteLogs',
         'notifikasiAlert',
+        'stockMovements',
     ];
 
     protected array $dependentLabels = [
@@ -94,6 +95,7 @@ class CabangController extends MasterDataController
         'draftInstruksi' => 'permintaan restock',
         'wasteLogs' => 'catatan waste',
         'notifikasiAlert' => 'riwayat alert cabang',
+        'stockMovements' => 'riwayat mutasi stok',
     ];
 
     protected function afterStore(Model $record, Request $request, array $validated): ?RedirectResponse

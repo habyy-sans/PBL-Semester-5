@@ -113,8 +113,8 @@
                                 <td>
                                     <span
                                         class="status"
-                                        :class="labels[sj.status].class"
-                                        x-text="labels[sj.status].text"
+                                        :class="statusLabel(sj.status).class"
+                                        x-text="statusLabel(sj.status).text"
                                     ></span>
                                 </td>
                                 <td>
@@ -132,7 +132,7 @@
                                         @click="open(sj)"
                                     >Lihat</button>
 
-                                    <span x-show="sj.status === 'dikirim'">-</span>
+                                    <span x-show="sj.status !== 'menunggu' && sj.status !== 'diterima'">-</span>
                                 </td>
                             </tr>
                         </template>
@@ -183,7 +183,7 @@
 
                     <div class="report-box">
                         <span>Status</span>
-                        <strong x-text="labels[current.status].text"></strong>
+                        <strong x-text="statusLabel(current.status).text"></strong>
                     </div>
 
                 </div>
@@ -196,7 +196,7 @@
                         <div>
                             <h3 x-text="editable ? 'Periksa Barang yang Diterima' : 'Rincian Barang Diterima'"></h3>
                             <p x-text="editable
-                                ? 'Hitung kemasan yang tiba, lalu ubah angka jika ada yang berbeda dari Surat Jalan.'
+                                ? 'Periksa jumlah dalam satuan dasar yang tiba, lalu ubah angka jika ada yang berbeda dari Surat Jalan.'
                                 : 'Penerimaan sudah dikonfirmasi dan tidak dapat diubah.'"></p>
                         </div>
                     </div>
@@ -223,7 +223,7 @@
                                         <td x-text="itemOf(line).name"></td>
                                         <td x-text="sentText(line)"></td>
 
-                                        <!-- DITERIMA (kemasan utuh, bilangan bulat) -->
+                                        <!-- DITERIMA (satuan dasar sesuai Surat Jalan DC) -->
                                         <td>
                                             <template x-if="editable">
                                                 <div class="form-row">
@@ -231,17 +231,17 @@
                                                         type="number"
                                                         min="0"
                                                         :max="line.sent"
-                                                        step="1"
+                                                        step="any"
                                                         class="table-input qty"
                                                         :class="{ 'has-error': submitted && invalidQty(line) }"
                                                         :aria-label="'Jumlah diterima ' + itemOf(line).name"
                                                         x-model.number="line.received"
                                                     >
-                                                    <span class="form-unit" x-text="itemOf(line).pack"></span>
+                                                    <span class="form-unit" x-text="itemOf(line).unit"></span>
                                                 </div>
                                             </template>
 
-                                            <span x-show="!editable" x-text="format(line.received) + ' ' + itemOf(line).pack"></span>
+                                            <span x-show="!editable" x-text="format(line.received) + ' ' + itemOf(line).unit"></span>
                                         </td>
 
                                         <!-- SELISIH -->
@@ -283,8 +283,8 @@
                             class="info-note"
                             :class="{ 'error': submitted && hasErrors }"
                             x-text="submitted && hasErrors
-                                ? 'Periksa kembali: isi jumlah diterima (bilangan bulat), dan catatan untuk barang yang selisihnya tidak 0.'
-                                : 'DC mengirim kemasan utuh. Jika ada selisih (nilai tidak 0), kolom catatan wajib diisi.'"
+                                ? 'Periksa kembali: isi jumlah diterima (0 s.d. jumlah dikirim), dan catatan untuk barang yang selisihnya tidak 0.'
+                                : 'Jumlah pengiriman menggunakan satuan dasar. Jika ada selisih (nilai tidak 0), kolom catatan wajib diisi.'"
                         ></p>
 
                         <div class="receive-actions">
@@ -377,9 +377,15 @@
             flash: '',
 
             labels: {
-                dikirim:  { text: 'Dalam Pengiriman',    class: 'warning' },
-                menunggu: { text: 'Menunggu Pengecekan', class: 'info'    },
-                diterima: { text: 'Diterima',            class: 'success' },
+                disiapkan:  { text: 'Disiapkan DC',        class: 'info'    },
+                dikirim:    { text: 'Dalam Pengiriman',    class: 'warning' },
+                menunggu:   { text: 'Menunggu Pengecekan', class: 'info'    },
+                diterima:   { text: 'Diterima',            class: 'success' },
+                dibatalkan: { text: 'Dibatalkan',          class: 'danger'  },
+            },
+
+            statusLabel(st) {
+                return this.labels[st] || { text: st || '-', class: 'info' };
             },
 
 
@@ -424,17 +430,17 @@
             },
 
 
-            // "10 Botol (7.000 ml)" untuk barang berkemasan, "300 Pcs" untuk barang satuan
+            // "7.000 ml (10 Botol)" untuk barang berkemasan, "300 Pcs" untuk barang satuan
             sentText(line) {
 
                 const item = this.itemOf(line);
 
                 if (item.size > 1) {
-                    return this.format(line.sent) + ' ' + item.pack
-                        + ' (' + this.format(line.sent * item.size) + ' ' + item.unit + ')';
+                    return this.format(line.sent) + ' ' + item.unit
+                        + ' (' + this.display(item, line.sent) + ')';
                 }
 
-                return this.format(line.sent) + ' ' + item.pack;
+                return this.format(line.sent) + ' ' + item.unit;
             },
 
 
@@ -509,10 +515,13 @@
             },
 
 
-            // Kemasan utuh: harus bilangan bulat >= 0 dan <= line.sent
+            // Satuan dasar: harus bilangan valid >= 0 dan <= line.sent
             invalidQty(line) {
 
-                return !Number.isInteger(line.received) || line.received < 0 || line.received > line.sent;
+                return typeof line.received !== 'number'
+                    || Number.isNaN(line.received)
+                    || line.received < 0
+                    || line.received > line.sent;
             },
 
 
@@ -539,7 +548,7 @@
                     return '0';
                 }
 
-                return (value > 0 ? '+' : '') + this.format(value) + ' ' + this.itemOf(line).pack;
+                return (value > 0 ? '+' : '') + this.format(value) + ' ' + this.itemOf(line).unit;
             },
 
 
@@ -565,7 +574,7 @@
             },
 
 
-            // Perubahan stok jika dikonfirmasi: stok + (diterima x isi kemasan)
+            // Perubahan stok jika dikonfirmasi: stok + qty diterima (satuan dasar)
             get stockChanges() {
 
                 if (!this.current) {
@@ -581,7 +590,7 @@
                         return {
                             item,
                             before: item.stock,
-                            after: item.stock + line.received * item.size,
+                            after: item.stock + line.received,
                         };
                     });
             },
@@ -628,7 +637,7 @@
                 this.current.items.forEach(line => {
                     if (!this.invalidQty(line)) {
                         const item = this.itemOf(line);
-                        item.stock = item.stock + line.received * item.size;
+                        item.stock = item.stock + line.received;
                     }
                 });
 

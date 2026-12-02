@@ -245,10 +245,6 @@
 
 @push('scripts')
 <script>
-    document.querySelectorAll('[data-auto-submit]').forEach((select) => {
-        select.addEventListener('change', () => select.form?.submit());
-    });
-
     const minimumDialog = document.getElementById('minimum-dialog');
     const minimumForm = document.getElementById('minimum-form');
     const minimumValue = document.getElementById('minimum-value');
