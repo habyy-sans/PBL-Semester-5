@@ -63,19 +63,23 @@ class PenggunaController extends Controller
             ->orderBy('nama_cabang')
             ->get(['cabang_id', 'nama_cabang']);
 
+        $userTotals = Pengguna::query()
+            ->selectRaw("COUNT(*) AS all_count, COALESCE(SUM(CASE WHEN status = 'aktif' THEN 1 ELSE 0 END), 0) AS active_count, COALESCE(SUM(CASE WHEN status = 'nonaktif' THEN 1 ELSE 0 END), 0) AS inactive_count")
+            ->first();
+
         return view('admin.pengguna.index', [
             'users' => $query->orderBy('nama_lengkap')->orderBy('user_id')->paginate(12)->withQueryString(),
-            'branches' => Cabang::query()->orderBy('nama_cabang')->get(),
-            'distributionCenters' => Dc::query()->orderBy('nama_dc')->get(),
+            'branches' => Cabang::query()->orderBy('nama_cabang')->get(['cabang_id', 'nama_cabang']),
+            'distributionCenters' => Dc::query()->orderBy('nama_dc')->get(['dc_id', 'nama_dc']),
             'roles' => config('menu.roles'),
             'keyword' => $keyword,
             'filters' => $activeFilters,
             'hasActiveFilters' => $keyword !== '' || $activeFilters !== [],
             'branchesWithoutManager' => $branchesWithoutManager,
             'totals' => [
-                'all' => Pengguna::query()->count(),
-                'active' => Pengguna::query()->where('status', 'aktif')->count(),
-                'inactive' => Pengguna::query()->where('status', 'nonaktif')->count(),
+                'all' => (int) ($userTotals?->all_count ?? 0),
+                'active' => (int) ($userTotals?->active_count ?? 0),
+                'inactive' => (int) ($userTotals?->inactive_count ?? 0),
                 'no_manager' => $branchesWithoutManager->count(),
             ],
         ]);

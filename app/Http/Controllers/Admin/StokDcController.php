@@ -36,17 +36,15 @@ class StokDcController extends Controller
             }
         }
 
+        $countRow = (clone $baseQuery)
+            ->selectRaw('COUNT(*) AS all_count, COALESCE(SUM(CASE WHEN jumlah_stok <= 0 THEN 1 ELSE 0 END), 0) AS habis_count, COALESCE(SUM(CASE WHEN jumlah_stok > 0 AND jumlah_stok < stok_minimum THEN 1 ELSE 0 END), 0) AS menipis_count, COALESCE(SUM(CASE WHEN jumlah_stok > 0 AND jumlah_stok >= stok_minimum THEN 1 ELSE 0 END), 0) AS aman_count')
+            ->first();
+
         $counts = [
-            'all' => (clone $baseQuery)->count(),
-            'habis' => (clone $baseQuery)->where('jumlah_stok', '<=', 0)->count(),
-            'menipis' => (clone $baseQuery)
-                ->where('jumlah_stok', '>', 0)
-                ->whereColumn('jumlah_stok', '<', 'stok_minimum')
-                ->count(),
-            'aman' => (clone $baseQuery)
-                ->where('jumlah_stok', '>', 0)
-                ->whereColumn('jumlah_stok', '>=', 'stok_minimum')
-                ->count(),
+            'all' => (int) ($countRow?->all_count ?? 0),
+            'habis' => (int) ($countRow?->habis_count ?? 0),
+            'menipis' => (int) ($countRow?->menipis_count ?? 0),
+            'aman' => (int) ($countRow?->aman_count ?? 0),
         ];
 
         $query = clone $baseQuery;
@@ -83,8 +81,8 @@ class StokDcController extends Controller
             'type' => 'dc',
             'indexRoute' => 'admin.stok-dc.index',
             'stocks' => $query->paginate(15)->withQueryString(),
-            'locations' => Dc::query()->orderBy('nama_dc')->get(),
-            'ingredients' => BahanBaku::query()->orderBy('nama_bahan')->get(),
+            'locations' => Dc::query()->orderBy('nama_dc')->get(['dc_id', 'nama_dc']),
+            'ingredients' => BahanBaku::query()->orderBy('nama_bahan')->get(['bahan_id', 'nama_bahan']),
             'filters' => $activeFilters,
             'keyword' => $keyword,
             'sort' => $validSort ? $sort : null,

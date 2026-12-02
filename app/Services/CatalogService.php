@@ -20,14 +20,15 @@ class CatalogService
     {
         $items = [];
 
-        BahanBaku::query()
-            ->with(['stokCabang' => fn ($query) => $cabangId !== null
-                ? $query->where('cabang_id', $cabangId)
-                : $query->whereRaw('1 = 0')])
-            ->orderBy('bahan_id')
-            ->get()
-            ->each(function (BahanBaku $bahan) use (&$items) {
-                $stok = $bahan->stokCabang->first();
+        $query = BahanBaku::query()->orderBy('bahan_id');
+
+        if ($cabangId !== null) {
+            $query->with(['stokCabang' => fn ($query) => $query->where('cabang_id', $cabangId)]);
+        }
+
+        $query->get()
+            ->each(function (BahanBaku $bahan) use (&$items, $cabangId) {
+                $stok = $cabangId !== null ? $bahan->stokCabang->first() : null;
 
                 $items[$bahan->bahan_id] = [
                     'name' => $bahan->nama_bahan,

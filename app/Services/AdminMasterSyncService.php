@@ -222,16 +222,18 @@ class AdminMasterSyncService
                     ->delete();
             }
 
+            $upsertRows = [];
+
             foreach ($normalized as $bahanId => $qty) {
-                ResepMenu::query()->updateOrCreate(
-                    [
-                        'varian_id' => $varian->varian_id,
-                        'bahan_id' => $bahanId,
-                    ],
-                    [
-                        'jumlah_bahan' => $qty,
-                    ],
-                );
+                $upsertRows[] = [
+                    'varian_id' => $varian->varian_id,
+                    'bahan_id' => $bahanId,
+                    'jumlah_bahan' => $qty,
+                ];
+            }
+
+            if ($upsertRows !== []) {
+                ResepMenu::query()->upsert($upsertRows, ['varian_id', 'bahan_id'], ['jumlah_bahan']);
             }
 
             return count($normalized);

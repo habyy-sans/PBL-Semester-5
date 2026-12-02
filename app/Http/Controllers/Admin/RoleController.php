@@ -61,7 +61,7 @@ class RoleController extends Controller
 
         return view('admin.roles.index', [
             'roles' => $roles,
-            'totalUsers' => Pengguna::query()->count(),
+            'totalUsers' => (int) $counts->sum('total'),
         ]);
     }
 }

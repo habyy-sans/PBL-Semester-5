@@ -68,10 +68,12 @@ class ResepMenuController extends Controller
             $activeFilters['bahan_id'] = $bahanParam;
         }
 
+        $allCount = (clone $baseQuery)->count();
+        $lengkapCount = (clone $baseQuery)->has('resep')->count();
         $counts = [
-            'all' => (clone $baseQuery)->count(),
-            'lengkap' => (clone $baseQuery)->has('resep')->count(),
-            'belum' => (clone $baseQuery)->doesntHave('resep')->count(),
+            'all' => $allCount,
+            'lengkap' => $lengkapCount,
+            'belum' => max(0, $allCount - $lengkapCount),
         ];
 
         $query = clone $baseQuery;
@@ -241,14 +243,19 @@ class ResepMenuController extends Controller
 
     private function builderView(?VarianMenu $selectedVariant, bool $isLockedVariant): View
     {
-        $variants = VarianMenu::query()
-            ->with(['menu.kategori', 'resep.bahan'])
-            ->join('menu_produk', 'menu_produk.menu_id', '=', 'varian_menu.menu_id')
-            ->select('varian_menu.*')
-            ->orderBy('menu_produk.nama_menu')
-            ->orderBy('varian_menu.nama_varian')
-            ->orderBy('varian_menu.varian_id')
-            ->get();
+        if ($isLockedVariant && $selectedVariant !== null) {
+            $selectedVariant->loadMissing(['menu.kategori', 'resep']);
+            $variants = collect([$selectedVariant]);
+        } else {
+            $variants = VarianMenu::query()
+                ->with(['menu.kategori', 'resep'])
+                ->join('menu_produk', 'menu_produk.menu_id', '=', 'varian_menu.menu_id')
+                ->select('varian_menu.*')
+                ->orderBy('menu_produk.nama_menu')
+                ->orderBy('varian_menu.nama_varian')
+                ->orderBy('varian_menu.varian_id')
+                ->get();
+        }
 
         $variantPayload = $variants->map(function (VarianMenu $variant): array {
             return [
