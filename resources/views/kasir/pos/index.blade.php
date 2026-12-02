@@ -273,12 +273,12 @@
                 : WATERMARKS.Snack;
 
             return `
-            <div class="pos-cat-card ${isActive ? 'active' : ''}" data-cat="${c}">
+            <div class="pos-cat-card ${isActive ? 'active' : ''}" data-cat="${esc(c)}">
                 <div class="pos-cat-header">
                     <span class="pos-cat-status-pill ${statusClass}">${statusText}</span>
                 </div>
                 <div class="pos-cat-body">
-                    <h4 class="pos-cat-title">${c}</h4>
+                    <h4 class="pos-cat-title">${esc(c)}</h4>
                     <span class="pos-cat-items">${count} menu</span>
                 </div>
                 ${watermark}
@@ -308,17 +308,17 @@
             const imgSrc = imgName ? `/menu/${encodeURIComponent(imgName)}` : '';
 
             return `
-            <div class="pos-product-item ${habis ? 'disabled' : ''}" data-add="${id}">
+            <div class="pos-product-item ${habis ? 'disabled' : ''}" data-add="${esc(id)}">
                 <div class="pos-product-thumb">
-                    ${imgSrc ? `<img src="${imgSrc}" alt="${m.name}" loading="lazy">` : '<span style="font-size:24px;">' + KopIcon('coffee') + '</span>'}
+                    ${imgSrc ? `<img src="${imgSrc}" alt="${esc(m.name)}" loading="lazy">` : '<span style="font-size:24px;">' + KopIcon('coffee') + '</span>'}
                 </div>
                 <div class="pos-product-info">
-                    <h5 class="pos-product-name" title="${m.name}">${m.name}</h5>
+                    <h5 class="pos-product-name" title="${esc(m.name)}">${esc(m.name)}</h5>
                     <div class="pos-product-price">${rp(m.price)}</div>
                 </div>
                 <div class="pos-product-footer">
                     ${badge}
-                    <button type="button" class="pos-recipe-btn" data-sop="${id}">SOP</button>
+                    <button type="button" class="pos-recipe-btn" data-sop="${esc(id)}">SOP</button>
                     <div class="pos-add-circle">+</div>
                 </div>
             </div>`;
@@ -364,9 +364,9 @@
                 <div class="pos-receipt-item-right">
                     <span class="pos-receipt-item-price">${rp(itemTotal)}</span>
                     <div class="pos-qty-pill">
-                        <button type="button" data-dec="${id}">−</button>
+                        <button type="button" data-dec="${esc(id)}">−</button>
                         <span>${cart[id]}</span>
-                        <button type="button" data-inc="${id}">+</button>
+                        <button type="button" data-inc="${esc(id)}">+</button>
                     </div>
                 </div>
             </div>`;
@@ -436,14 +436,14 @@
         const m = MENUS[id];
         const rows = Object.entries(m.recipe).map(([item, amt]) => `
             <div class="summary-line">
-                <span>${ITEMS[item]?.name ?? 'Bahan #' + item}</span>
-                <span><b>${amt}</b> ${ITEMS[item]?.unit ?? 'satuan'}</span>
+                <span>${esc(ITEMS[item]?.name ?? ('Bahan #' + item))}</span>
+                <span><b>${amt}</b> ${esc(ITEMS[item]?.unit ?? 'satuan')}</span>
             </div>`).join('');
         const cost = hpp(id);
 
         openModal(`
             <div class="modal-box">
-                <h4>Takaran SOP · ${m.name}</h4>
+                <h4>Takaran SOP · ${esc(m.name)}</h4>
                 <p>Formula racikan per 1 porsi. Bahan akan otomatis terpotong saat pesanan dibayar.</p>
                 <div class="summary-box">
                     <div class="summary-title">RESEP BAHAN BAKU</div>
@@ -470,7 +470,7 @@
 
         const lines = Object.keys(cart).map(id => `
             <div class="summary-line">
-                <span>${MENUS[id].name} × ${cart[id]}</span>
+                <span>${esc(MENUS[id].name)} × ${cart[id]}</span>
                 <span>${rp(MENUS[id].price * cart[id])}</span>
             </div>`).join('');
 
@@ -480,7 +480,7 @@
         openModal(`
             <div class="modal-box wide">
                 <h4>Konfirmasi Pembayaran</h4>
-                <p>Tipe: <b>${orderType}</b> · Meja: <b>${table}</b> · Pelanggan: <b>${custName}</b></p>
+                <p>Tipe: <b>Dine In</b> · Meja: <b>${esc(table)}</b> · Pelanggan: <b>${esc(custName)}</b></p>
 
                 <div class="summary-box">
                     ${lines}
@@ -586,13 +586,13 @@
 
                 <div style="background:#f8fafc; border:1px solid var(--pos-border); border-radius:14px; padding:16px; margin-bottom:14px; text-align:center;">
                     <div style="background:#fff; padding:10px; border-radius:10px; display:inline-block; border:1px solid #e2e8f0; box-shadow:0 2px 8px rgba(0,0,0,0.04); margin-bottom:10px;">
-                        <img src="${json.qr_url}" alt="QRIS Code" style="width:170px; height:170px; display:block; object-fit:contain; border-radius:6px;">
+                        <img src="${esc(json.qr_url)}" alt="QRIS Code" style="width:170px; height:170px; display:block; object-fit:contain; border-radius:6px;">
                     </div>
                     <div style="font-size:22px; font-weight:800; color:var(--pos-brown-dark); margin-bottom:2px;">
                         ${rp(json.total)}
                     </div>
                     <div style="font-size:11px; color:var(--pos-muted);">
-                        Order: <b>${json.no}</b> · Ref: <code style="font-size:11px;">${json.order_id}</code>
+                        Order: <b>${esc(json.no)}</b> · Ref: <code style="font-size:11px;">${esc(json.order_id)}</code>
                     </div>
                 </div>
 
@@ -610,24 +610,24 @@
                     </div>
                     <div style="display:flex; flex-direction:column; gap:6px;">
                         <div style="display:flex; gap:6px;">
-                            <button type="button" class="outline-button" style="flex:1; padding:5px 6px; font-size:11px; display:inline-flex; align-items:center; justify-content:center; gap:5px;" id="btnCopyQrUrl" data-url="${json.qr_url}">
+                            <button type="button" class="outline-button" style="flex:1; padding:5px 6px; font-size:11px; display:inline-flex; align-items:center; justify-content:center; gap:5px;" id="btnCopyQrUrl" data-url="${esc(json.qr_url)}">
                                 ${KopIcon('link')} Salin URL QR Code
                             </button>
-                            <button type="button" class="outline-button" style="flex:1; padding:5px 6px; font-size:11px; display:inline-flex; align-items:center; justify-content:center; gap:5px;" id="btnCopyQr" data-qr="${json.qr_string}">
+                            <button type="button" class="outline-button" style="flex:1; padding:5px 6px; font-size:11px; display:inline-flex; align-items:center; justify-content:center; gap:5px;" id="btnCopyQr" data-qr="${esc(json.qr_string)}">
                                 ${KopIcon('copy')} Salin String QR
                             </button>
                         </div>
                         <a href="https://simulator.sandbox.midtrans.com/v2/qris/index" target="_blank" rel="noopener noreferrer" class="outline-button" style="width:100%; padding:6px 8px; font-size:11px; text-align:center; text-decoration:none; color:inherit; display:flex; align-items:center; justify-content:center; gap:5px;">
                             ${KopIcon('globe')} Buka Simulator Midtrans
                         </a>
-                        <button type="button" class="primary-button" style="width:100%; padding:8px; font-size:12px; background:#0284c7;" id="btnSimulatePay" data-trx-id="${json.transaksi_id}">
+                        <button type="button" class="primary-button" style="width:100%; padding:8px; font-size:12px; background:#0284c7;" id="btnSimulatePay" data-trx-id="${esc(json.transaksi_id)}">
                              Bayar Sekarang (Simulasi Instan)
                         </button>
                     </div>
                 </div>
 
                 <div class="modal-actions" style="justify-content:center; margin:0;">
-                    <button type="button" class="outline-button" id="btnCancelPendingTrx" data-trx-id="${json.transaksi_id}" style="width:100%; color:var(--pos-red-text); border-color:rgba(220,38,38,0.3); padding:9px;">
+                    <button type="button" class="outline-button" id="btnCancelPendingTrx" data-trx-id="${esc(json.transaksi_id)}" style="width:100%; color:var(--pos-red-text); border-color:rgba(220,38,38,0.3); padding:9px;">
                         Batalkan Transaksi
                     </button>
                 </div>

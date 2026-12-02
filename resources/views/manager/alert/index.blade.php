@@ -270,7 +270,7 @@
     const closeModal = () => $('modalRoot').innerHTML = '';
 
     function flash(msg) {
-        $('flashRoot').innerHTML = `<div class="flash-success">${msg}</div>`;
+        $('flashRoot').innerHTML = `<div class="flash-success">${esc(msg)}</div>`;
         setTimeout(() => $('flashRoot').innerHTML = '', 4000);
         window.scrollTo({ top: 0, behavior: 'smooth' });
     }
@@ -283,23 +283,23 @@
 
         openModal(`
             <div class="modal-box wide">
-                <h4>${i.stock <= 0 ? 'Stok Habis' : 'Stok Menipis'} · ${i.name}</h4>
+                <h4>${i.stock <= 0 ? 'Stok Habis' : 'Stok Menipis'} · ${esc(i.name)}</h4>
                 <p>Sistem mendeteksi stok mencapai atau di bawah batas minimum.</p>
 
                 <div class="summary-box">
                     <div class="summary-line"><span>Stok saat ini</span><span>${fmtStock(key, i.stock)}</span></div>
                     <div class="summary-line"><span>Batas minimum</span><span>${fmtStock(key, i.min)}</span></div>
-                    <div class="summary-line bad"><span>Kekurangan (min − stok)</span><span>${need.toLocaleString('id-ID')} ${i.unit}</span></div>
+                    <div class="summary-line bad"><span>Kekurangan (min − stok)</span><span>${need.toLocaleString('id-ID')} ${esc(i.unit)}</span></div>
                 </div>
 
                 <div class="summary-box">
-                    <div class="summary-title">DRAFT INSTRUKSI PENGIRIMAN ${DRAFT_NO}</div>
-                    <div class="summary-line"><span>Saran jumlah kirim</span><span>${qty} ${i.pack}</span></div>
-                    <div class="summary-line"><span>Harga per ${i.pack}</span><span>${rp(i.price)}</span></div>
+                    <div class="summary-title">DRAFT INSTRUKSI PENGIRIMAN ${esc(DRAFT_NO)}</div>
+                    <div class="summary-line"><span>Saran jumlah kirim</span><span>${qty} ${esc(i.pack)}</span></div>
+                    <div class="summary-line"><span>Harga per ${esc(i.pack)}</span><span>${rp(i.price)}</span></div>
                     <div class="summary-line"><span><b>Estimasi biaya</b></span><span><b>${rp(qty * i.price)}</b></span></div>
                 </div>
 
-                <div class="info-note">Item ini termasuk dalam draft ${DRAFT_NO} (${LOW.length} item). Jumlah dapat disesuaikan dan draft disetujui di halaman Restock.</div>
+                <div class="info-note">Item ini termasuk dalam draft ${esc(DRAFT_NO)} (${LOW.length} item). Jumlah dapat disesuaikan dan draft disetujui di halaman Restock.</div>
 
                 <div class="modal-actions">
                     <button type="button" class="outline-button" data-close>Tutup</button>
@@ -318,14 +318,14 @@
 
         const lines = m.lines.map(l => `
             <div class="summary-line">
-                <span>${ITEMS[l.item].name}</span>
-                <span>${Math.abs(l.amount).toLocaleString('id-ID')} ${ITEMS[l.item].unit} · ${rp(lineValue(l))}</span>
+                <span>${esc(ITEMS[l.item].name)}</span>
+                <span>${Math.abs(l.amount).toLocaleString('id-ID')} ${esc(ITEMS[l.item].unit)} · ${rp(lineValue(l))}</span>
             </div>`).join('');
 
         openModal(`
             <div class="modal-box wide">
-                <h4>Waste · ${wasteReason(m)}</h4>
-                <p>${fmtDateTime(m.date, m.time)} · dicatat oleh Kepala Shift</p>
+                <h4>Waste · ${esc(wasteReason(m))}</h4>
+                <p>${esc(fmtDateTime(m.date, m.time))} · dicatat oleh Kepala Shift</p>
 
                 <div class="summary-box">
                     <div class="summary-title">BARANG TERBUANG</div>

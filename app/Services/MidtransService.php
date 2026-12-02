@@ -91,19 +91,20 @@ class MidtransService
 
         try {
             $response = Http::withBasicAuth($this->serverKey, '')
+                ->connectTimeout(5)
+                ->timeout(15)
                 ->withHeaders($headers)
                 ->post($endpoint, $payload);
 
             if (! $response->successful()) {
-                Log::error('Midtrans QRIS Charge failed', [
-                    'status' => $response->status(),
-                    'body' => $response->json(),
-                ]);
-
-                throw new Exception('Gagal membuat tagihan QRIS ke Midtrans: '.($response->json('status_message') ?? $response->body()));
+                throw new Exception('Gagal membuat tagihan QRIS ke Midtrans (HTTP '.$response->status().'): '.($response->json('status_message') ?? $response->body()));
             }
 
             $body = $response->json();
+            $midtransStatusCode = is_array($body) ? (int) ($body['status_code'] ?? 200) : 500;
+            if (! is_array($body) || $midtransStatusCode >= 400) {
+                throw new Exception('Midtrans QRIS Charge ditolak ('.$midtransStatusCode.'): '.(is_array($body) ? ($body['status_message'] ?? 'Unknown error') : 'Invalid response'));
+            }
 
             // Midtrans memberikan actions array yang berisi URL gambar QR
             $qrUrl = null;
@@ -138,7 +139,7 @@ class MidtransService
      */
     public function verifySignature(string $orderId, string $statusCode, string $grossAmount, string $signatureKey): bool
     {
-        if (! $this->isConfigured() || $signatureKey === '' || $orderId === '') {
+        if (! $this->isConfigured() || $signatureKey === '' || ! $this->isSafeIdentifier($orderId)) {
             return false;
         }
 
@@ -155,16 +156,8 @@ class MidtransService
         }
 
         $remoteSignature = (string) ($remoteStatus['signature_key'] ?? '');
-        if ($remoteSignature !== '' && hash_equals($remoteSignature, $signatureKey)) {
-            return true;
-        }
 
-        // Jika webhook adalah notifikasi awal 'pending' (201) namun status di Midtrans sudah berubah menjadi 'settlement' (200)
-        if ($statusCode === '201' && ($remoteStatus['status_code'] ?? '') === '200') {
-            return true;
-        }
-
-        return false;
+        return $remoteSignature !== '' && hash_equals($remoteSignature, $signatureKey);
     }
 
     /**
@@ -172,13 +165,15 @@ class MidtransService
      */
     public function checkStatus(string $orderId): ?array
     {
-        if (! $this->isConfigured()) {
+        if (! $this->isConfigured() || ! $this->isSafeIdentifier($orderId)) {
             return null;
         }
 
-        $endpoint = $this->getBaseUrl().'/'.$orderId.'/status';
+        $endpoint = $this->getBaseUrl().'/'.rawurlencode($orderId).'/status';
 
         $response = Http::withBasicAuth($this->serverKey, '')
+            ->connectTimeout(5)
+            ->timeout(15)
             ->withHeaders(['Accept' => 'application/json'])
             ->get($endpoint);
 
@@ -192,14 +187,16 @@ class MidtransService
      */
     public function simulateSandboxQris(string $transactionId): bool
     {
-        if ($this->isProduction || ! $this->isConfigured() || $transactionId === '' || str_starts_with($transactionId, 'mock-')) {
+        if ($this->isProduction || ! $this->isConfigured() || str_starts_with($transactionId, 'mock-') || ! $this->isSafeIdentifier($transactionId)) {
             return false;
         }
 
-        $qrUrl = "https://api.sandbox.midtrans.com/v2/qris/{$transactionId}/qr-code";
+        $qrUrl = 'https://api.sandbox.midtrans.com/v2/qris/'.rawurlencode($transactionId).'/qr-code';
 
         try {
             $scanResponse = Http::asForm()
+                ->connectTimeout(5)
+                ->timeout(15)
                 ->withUserAgent('Mozilla/5.0 (Windows NT 10.0; Win64; x64)')
                 ->post('https://simulator.sandbox.midtrans.com/v2/qris/payment', [
                     'qrCodeUrl' => $qrUrl,
@@ -221,6 +218,8 @@ class MidtransService
             }
 
             $payResponse = Http::asForm()
+                ->connectTimeout(5)
+                ->timeout(15)
                 ->withUserAgent('Mozilla/5.0 (Windows NT 10.0; Win64; x64)')
                 ->post('https://simulator.sandbox.midtrans.com/v2/qris/payment/gopay', [
                     'referenceId' => $referenceId,
@@ -234,5 +233,21 @@ class MidtransService
 
             return false;
         }
+    }
+
+    /**
+     * Tolak karakter path-traversal, query string, atau kontrol pada identifier eksternal Midtrans.
+     */
+    private function isSafeIdentifier(string $value): bool
+    {
+        if ($value === '' || strlen($value) > 128) {
+            return false;
+        }
+
+        if (str_contains($value, '/') || str_contains($value, '\\') || str_contains($value, '..') || str_contains($value, '?')) {
+            return false;
+        }
+
+        return ! preg_match('/[\x00-\x1F\x7F]/', $value);
     }
 }

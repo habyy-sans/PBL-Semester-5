@@ -69,8 +69,14 @@ class PosController extends Controller
                 'errors' => $e->errors(),
             ], 422);
         } catch (Exception $e) {
+            Log::error('POS transaction error', [
+                'cabang_id' => $user?->cabang_id,
+                'user_id' => $user?->user_id,
+                'exception' => $e,
+            ]);
+
             return response()->json([
-                'message' => 'Terjadi kesalahan saat memproses transaksi: '.$e->getMessage(),
+                'message' => 'Terjadi kesalahan internal saat memproses transaksi.',
             ], 500);
         }
     }
