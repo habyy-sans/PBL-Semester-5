@@ -111,6 +111,12 @@
                                 <td class="{{ $alignRight ? 'is-right' : '' }} {{ in_array($format, ['currency', 'count', 'unit_amount', 'moq'], true) ? 'tabular-nums' : '' }}">
                                     @if ($format === 'currency')
                                         Rp{{ number_format((float) $value, 0, ',', '.') }}
+                                    @elseif ($format === 'thumb')
+                                        @if ($value)
+                                            <img class="admin-thumb" src="{{ $value }}" alt="{{ $record->nama_menu ?? 'Gambar' }}" loading="lazy">
+                                        @else
+                                            <span class="admin-thumb admin-thumb-empty" aria-label="Belum ada gambar">{{ $record->emoji ?: '—' }}</span>
+                                        @endif
                                     @elseif ($format === 'package_info')
                                         {{ $fmtNum((float) $value) }} {{ $record->satuan }} / {{ $record->nama_kemasan }}
                                     @elseif ($format === 'moq')

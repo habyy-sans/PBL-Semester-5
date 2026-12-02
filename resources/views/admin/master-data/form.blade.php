@@ -19,12 +19,18 @@
             }
         }
     } elseif ($hasOptionalRecipe) {
-        $initialRecipeRows = [['bahan_id' => '', 'jumlah_bahan' => '']];
+        // Saat edit: isi dengan resep yang sudah tersimpan. Saat tambah: satu baris kosong.
+        $initialRecipeRows = ! empty($existingRecipeRows)
+            ? $existingRecipeRows
+            : [['bahan_id' => '', 'jumlah_bahan' => '']];
     }
 
-    $initialDefaultVariant = $errors->any()
-        ? (bool) old('buat_varian_default')
-        : (bool) old('buat_varian_default', true);
+    // Saat edit, bagian resep selalu tampil (tidak ada checkbox "buat varian default").
+    $initialDefaultVariant = $record !== null
+        ? true
+        : ($errors->any()
+            ? (bool) old('buat_varian_default')
+            : (bool) old('buat_varian_default', true));
     $initialSellingPrice = (float) old('harga_jual', $record?->harga_jual ?? 0);
 @endphp
 <section class="page active admin-panel">
@@ -51,6 +57,7 @@
 
         <form
             method="POST"
+            enctype="multipart/form-data"
             action="{{ $record ? route($routeName.'.update', $record->getKey()) : route($routeName.'.store') }}"
             data-prevent-double-submit
             @if ($hasOptionalRecipe)
@@ -85,7 +92,7 @@
                             : (bool) old($name, $field['default'] ?? false);
                     @endphp
 
-                    <div class="admin-form-field {{ in_array($type, ['textarea', 'checkbox'], true) ? 'full-width' : '' }}">
+                    <div class="admin-form-field {{ in_array($type, ['textarea', 'checkbox', 'image'], true) ? 'full-width' : '' }}">
                         @if ($type === 'checkbox')
                             <div class="admin-checkbox-row">
                                 <input
@@ -142,6 +149,51 @@
                                     aria-invalid="{{ $hasError ? 'true' : 'false' }}"
                                     @required($field['required'] ?? false)
                                 >{{ $value }}</textarea>
+                            @elseif ($type === 'image')
+                                @php $currentImage = $record?->gambar_url; @endphp
+                                <div
+                                    class="admin-image-upload"
+                                    x-data="{ preview: @js($currentImage), removed: false }"
+                                >
+                                    <div class="admin-image-preview" :class="{ 'is-empty': ! preview || removed }">
+                                        <template x-if="preview && ! removed">
+                                            <img :src="preview" alt="Pratinjau gambar menu">
+                                        </template>
+                                        <div class="admin-image-placeholder" x-show="! preview || removed">
+                                            <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
+                                            <span>Belum ada gambar</span>
+                                        </div>
+                                    </div>
+
+                                    <div class="admin-image-controls">
+                                        <input
+                                            id="field-{{ $name }}"
+                                            class="admin-image-input"
+                                            type="file"
+                                            name="{{ $name }}"
+                                            accept="image/png,image/jpeg,image/webp"
+                                            aria-invalid="{{ $hasError ? 'true' : 'false' }}"
+                                            @change="
+                                                const file = $event.target.files[0];
+                                                if (! file) { return; }
+                                                if (file.size > 2 * 1024 * 1024) {
+                                                    alert('Ukuran gambar maksimal 2 MB.');
+                                                    $event.target.value = '';
+                                                    return;
+                                                }
+                                                preview = URL.createObjectURL(file);
+                                                removed = false;
+                                            "
+                                        >
+
+                                        @if ($currentImage)
+                                            <label class="admin-image-remove">
+                                                <input type="checkbox" name="hapus_gambar" value="1" x-model="removed">
+                                                <span>Hapus gambar saat ini</span>
+                                            </label>
+                                        @endif
+                                    </div>
+                                </div>
                             @elseif ($name === 'jumlah_bahan' && isset($bahanUnits))
                                 <div class="admin-input-with-unit">
                                     <input
@@ -193,8 +245,13 @@
                 <div class="admin-optional-recipe" x-show="isEnabled" x-cloak>
                     <div class="admin-optional-recipe-head">
                         <div>
-                            <h4>Resep Awal Varian "Regular" (Opsional)</h4>
-                            <p>Langsung tentukan seluruh bahan baku per porsi di sini, atau kosongkan bila ingin diisi nanti melalui halaman Resep Menu.</p>
+                            @if ($record)
+                                <h4>Resep Varian "{{ $recipeVariantName ?? 'Regular' }}"</h4>
+                                <p>Ubah bahan baku per porsi di sini. Untuk mengosongkan seluruh resep, gunakan halaman Resep Menu.</p>
+                            @else
+                                <h4>Resep Awal Varian "Regular" (Opsional)</h4>
+                                <p>Langsung tentukan seluruh bahan baku per porsi di sini, atau kosongkan bila ingin diisi nanti melalui halaman Resep Menu.</p>
+                            @endif
                         </div>
 
                         <div class="admin-optional-recipe-summary tabular-nums" x-show="validRows().length > 0">

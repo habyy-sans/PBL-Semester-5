@@ -173,6 +173,8 @@ abstract class MasterDataController extends Controller
             $this->assertUniqueConstraints($validated, $model);
             $model->update($this->persistableData($validated, $model));
 
+            $this->afterUpdate($model, $validated);
+
             return redirect()
                 ->route($this->routeName.'.index')
                 ->with('success', $this->title.' berhasil diperbarui.');
@@ -194,6 +196,7 @@ abstract class MasterDataController extends Controller
 
                 $this->beforeDelete($model);
                 $model->delete();
+                $this->afterDelete($model);
 
                 return redirect()
                     ->route($this->routeName.'.index')
@@ -402,6 +405,13 @@ abstract class MasterDataController extends Controller
     }
 
     protected function beforeDelete(Model $model): void {}
+
+    /**
+     * @param  array<string, mixed>  $validated
+     */
+    protected function afterUpdate(Model $record, array $validated): void {}
+
+    protected function afterDelete(Model $model): void {}
 
     /**
      * @return array<int, string>
