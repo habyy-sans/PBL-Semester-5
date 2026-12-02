@@ -1,4 +1,29 @@
-import Chart from 'chart.js/auto';
+import {
+    Chart,
+    LineController,
+    RadarController,
+    LineElement,
+    PointElement,
+    CategoryScale,
+    LinearScale,
+    RadialLinearScale,
+    Filler,
+    Tooltip,
+    Legend,
+} from 'chart.js';
+
+Chart.register(
+    LineController,
+    RadarController,
+    LineElement,
+    PointElement,
+    CategoryScale,
+    LinearScale,
+    RadialLinearScale,
+    Filler,
+    Tooltip,
+    Legend,
+);
 
 /* =========================================================
    HELPER
@@ -155,10 +180,11 @@ function renderSummary() {
     const s = DATA.summary ?? null;
 
     // ---- omzet, HPP, waste hari ini ----
+    const todayWaste = s ? null : wasteOnDate(LATEST_DATE);
     const omzet = s ? s.omzet : sum(todayDone, trxTotal);
     const hpp   = s ? s.hpp : sum(todayDone, trxHpp);
-    const waste = s ? s.waste : wasteOnDate(LATEST_DATE).value;
-    const wasteCount = s ? s.waste_count : wasteOnDate(LATEST_DATE).count;
+    const waste = s ? s.waste : todayWaste.value;
+    const wasteCount = s ? s.waste_count : todayWaste.count;
     const laba  = s ? s.laba : omzet - hpp - waste;
 
     const delta = $('statOmzetDelta');
@@ -326,6 +352,12 @@ function buildStockData(period) {
     const keluar = [];
     const waste  = [];
 
+    const mutByDate = new Map();
+    MUT.forEach((x) => {
+        if (!mutByDate.has(x.date)) mutByDate.set(x.date, []);
+        mutByDate.get(x.date).push(x);
+    });
+
     for (let b = 0; b < count; b++) {
         let m = 0;
         let k = 0;
@@ -338,7 +370,7 @@ function buildStockData(period) {
 
             lastDay = day;
 
-            MUT.filter((x) => x.date === toKey(day)).forEach((x) => {
+            (mutByDate.get(toKey(day)) ?? []).forEach((x) => {
                 x.lines.forEach((l) => {
                     const pack = Math.abs(l.amount) / ITEMS[l.item].size;
 
