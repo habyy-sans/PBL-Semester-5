@@ -155,7 +155,7 @@
     border: 1.5px solid var(--pos-border);
     border-radius: 22px;
     padding: 22px;
-    display: flex;
+    display: auto;
     flex-direction: column;
     gap: 16px;
 }

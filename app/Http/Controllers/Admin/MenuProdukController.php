@@ -240,7 +240,7 @@ class MenuProdukController extends MasterDataController
         $file = $validated['gambar_file'] ?? null;
 
         if ($file instanceof UploadedFile) {
-            $data['gambar'] = $file->store('menu-produk', 'public');
+            $data['gambar'] = $file->store('menu-produk', config('filesystems.menu_image_disk'));
             $this->oldImagePath = $record?->gambar;
         } elseif ($record !== null && ($validated['hapus_gambar'] ?? false) && $record->gambar) {
             $data['gambar'] = null;
@@ -254,7 +254,7 @@ class MenuProdukController extends MasterDataController
     {
         // Hapus file lama hanya setelah update database berhasil.
         if ($this->oldImagePath) {
-            Storage::disk('public')->delete($this->oldImagePath);
+            Storage::disk(config('filesystems.menu_image_disk'))->delete($this->oldImagePath);
         }
 
         $items = $validated['recipe_items'] ?? [];
@@ -273,7 +273,7 @@ class MenuProdukController extends MasterDataController
     {
         /** @var MenuProduk $model */
         if ($model->gambar) {
-            Storage::disk('public')->delete($model->gambar);
+            Storage::disk(config('filesystems.menu_image_disk'))->delete($model->gambar);
         }
     }
 

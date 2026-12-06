@@ -79,6 +79,7 @@ class CatalogService
                     'variant' => $varian?->nama_varian ?? 'Regular',
                     'category' => $menu->kategori?->nama_kategori ?? 'Lainnya',
                     'emoji' => $menu->emoji,
+                    'image' => $menu->gambar_url,
                     'price' => (float) $menu->harga_jual + (float) ($varian?->harga_tambahan ?? 0),
                     'recipe' => (object) $recipe,
                 ];
