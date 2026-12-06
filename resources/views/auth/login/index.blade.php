@@ -789,8 +789,9 @@
                     });
 
                     // Laravel mengembalikan redirect menuju halaman sesuai role.
-                        if (response.ok && response.redirected) {
-                        const url = response.url;
+                    if (response.ok && response.redirected) {
+                        const type = response.headers.get('content-type') || '';
+                        const url  = response.url;
 
                         // Jangan pakai document.write: Alpine di halaman baru tidak akan menyala.
                         // Pakai navigasi biasa supaya dashboard dimuat utuh dan semua JS berjalan.

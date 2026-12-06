@@ -305,7 +305,7 @@
                 : left <= 5 ? `<span class="pos-stock-tag low">Sisa ${left}</span>` : '';
 
             const imgName = MENU_IMAGES[m.name];
-            const imgSrc = imgName ? `/menu/${encodeURIComponent(imgName)}` : '';
+            const imgSrc = m.image || (imgName ? `/menu/${encodeURIComponent(imgName)}` : '');
 
             return `
             <div class="pos-product-item ${habis ? 'disabled' : ''}" data-add="${esc(id)}">
@@ -348,7 +348,7 @@
         $('cartListBody').innerHTML = ids.map(id => {
             const m = MENUS[id];
             const imgName = MENU_IMAGES[m.name];
-            const imgSrc = imgName ? `/menu/${encodeURIComponent(imgName)}` : '';
+            const imgSrc = m.image || (imgName ? `/menu/${encodeURIComponent(imgName)}` : '');
             const itemTotal = m.price * cart[id];
 
             return `
