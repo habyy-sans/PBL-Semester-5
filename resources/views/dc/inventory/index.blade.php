@@ -186,7 +186,7 @@
                     return 'habis';
                 }
 
-                if (row.stock <= row.min) {
+                if (row.stock < row.min) {
                     return 'menipis';
                 }
 

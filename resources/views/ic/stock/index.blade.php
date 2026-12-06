@@ -199,14 +199,14 @@
             },
 
 
-            // Aturan status: 0 = habis, <= minimum = menipis, selain itu aman
+            // Aturan status: 0 = habis, < minimum = menipis, selain itu aman
             statusOf(item) {
 
                 if (item.stock <= 0) {
                     return 'habis';
                 }
 
-                if (item.stock <= item.min) {
+                if (item.stock < item.min) {
                     return 'menipis';
                 }
 

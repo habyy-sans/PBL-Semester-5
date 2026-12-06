@@ -3,10 +3,6 @@
 @section('title', 'Pengiriman & Surat Jalan')
 @section('description', 'Proses pengiriman, Surat Jalan digital, dan status pengiriman.')
 
-@php
-    // Data dari ShipmentController@index (database), format sama dengan demo lama.
-@endphp
-
 @section('content')
 
 <section class="page active" x-data="shipmentPage()">
@@ -239,7 +235,7 @@
                                 class="primary-button btn-sm"
                                 @click="window.print()"
                             >
-                                <icon name="printer" /> Cetak / Simpan PDF
+                                <x-icon name="printer" /> Cetak / Simpan PDF
                             </button>
                         </div>
                     </div>

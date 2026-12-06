@@ -42,10 +42,13 @@ class NotificationController extends Controller
     public function unreadCount(Request $request): JsonResponse
     {
         $user = $this->authenticatedUser($request);
+        $stats = Notification::visibleTo($user)
+            ->selectRaw('COALESCE(SUM(CASE WHEN NOT is_read THEN 1 ELSE 0 END), 0) AS unread_count, MAX(notification_id) AS latest_id')
+            ->first();
 
         return response()->json([
-            'unread_count' => $this->unreadCountFor($user),
-            'latest_id' => (int) Notification::visibleTo($user)->max('notification_id'),
+            'unread_count' => (int) ($stats?->unread_count ?? 0),
+            'latest_id' => (int) ($stats?->latest_id ?? 0),
         ]);
     }
 

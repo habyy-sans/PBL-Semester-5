@@ -32,4 +32,28 @@ class KonfirmasiPenerimaan extends Model
     {
         return $this->belongsTo(Pengguna::class, 'kepala_shift_id');
     }
+
+    /**
+     * Ekstrak catatan per bahan dari kolom kondisi (format: "selisih: Nama: catatan; ...").
+     *
+     * @return array<string, string>
+     */
+    public static function parseItemNotes(?string $kondisi): array
+    {
+        if ($kondisi === null || ! preg_match('/^(?:selisih|baik): (.+)$/su', $kondisi, $matches)) {
+            return [];
+        }
+
+        $notes = [];
+
+        foreach (explode('; ', $matches[1]) as $part) {
+            $pair = explode(': ', $part, 2);
+
+            if (count($pair) === 2) {
+                $notes[trim($pair[0])] = trim($pair[1]);
+            }
+        }
+
+        return $notes;
+    }
 }

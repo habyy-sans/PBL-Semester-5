@@ -226,10 +226,6 @@
 
 @push('scripts')
 <script>
-    document.querySelectorAll('[data-auto-submit]').forEach((select) => {
-        select.addEventListener('change', () => select.form?.submit());
-    });
-
     const clearDialog = document.getElementById('clear-recipe-dialog');
     const clearForm = document.getElementById('clear-recipe-form');
     const clearTitle = document.getElementById('clear-recipe-title');

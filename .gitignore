@@ -1,4 +1,6 @@
 *.log
+*.lnk
+.routes.tmp
 .DS_Store
 .env
 .env.backup
@@ -19,7 +21,6 @@
 /public/hot
 /public/storage
 /storage/*.key
-deploy/docker/certs/
 /storage/pail
 /vendor
 _ide_helper.php

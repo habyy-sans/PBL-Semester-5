@@ -82,17 +82,20 @@ class DashboardController extends Controller
                 ];
             });
 
-        $habisCount = StokCabang::query()->where('jumlah_stok', '<=', 0)->count()
-            + StokDc::query()->where('jumlah_stok', '<=', 0)->count();
+        $branchStockCounts = StokCabang::query()
+            ->selectRaw('COALESCE(SUM(CASE WHEN jumlah_stok <= 0 THEN 1 ELSE 0 END), 0) AS habis_count, COALESCE(SUM(CASE WHEN jumlah_stok > 0 AND jumlah_stok < stok_minimum THEN 1 ELSE 0 END), 0) AS menipis_count')
+            ->first();
 
-        $menipisCount = StokCabang::query()
-            ->where('jumlah_stok', '>', 0)
-            ->whereColumn('jumlah_stok', '<', 'stok_minimum')
-            ->count()
-            + StokDc::query()
-                ->where('jumlah_stok', '>', 0)
-                ->whereColumn('jumlah_stok', '<', 'stok_minimum')
-                ->count();
+        $dcStockCounts = StokDc::query()
+            ->selectRaw('COALESCE(SUM(CASE WHEN jumlah_stok <= 0 THEN 1 ELSE 0 END), 0) AS habis_count, COALESCE(SUM(CASE WHEN jumlah_stok > 0 AND jumlah_stok < stok_minimum THEN 1 ELSE 0 END), 0) AS menipis_count')
+            ->first();
+
+        $habisCount = (int) ($branchStockCounts?->habis_count ?? 0) + (int) ($dcStockCounts?->habis_count ?? 0);
+        $menipisCount = (int) ($branchStockCounts?->menipis_count ?? 0) + (int) ($dcStockCounts?->menipis_count ?? 0);
+
+        $userCounts = Pengguna::query()
+            ->selectRaw("COUNT(*) AS total_count, COALESCE(SUM(CASE WHEN status = 'aktif' THEN 1 ELSE 0 END), 0) AS active_count")
+            ->first();
 
         $branchesWithoutManager = Cabang::query()
             ->whereDoesntHave('pengguna', function (Builder $builder): void {
@@ -115,8 +118,8 @@ class DashboardController extends Controller
 
         return view('admin.dashboard.index', [
             'summary' => [
-                'users' => Pengguna::query()->count(),
-                'active_users' => Pengguna::query()->where('status', 'aktif')->count(),
+                'users' => (int) ($userCounts?->total_count ?? 0),
+                'active_users' => (int) ($userCounts?->active_count ?? 0),
                 'cabang' => Cabang::query()->count(),
                 'dc' => Dc::query()->count(),
                 'bahan' => BahanBaku::query()->count(),
