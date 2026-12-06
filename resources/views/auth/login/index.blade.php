@@ -666,7 +666,7 @@
                     // 2) kopi mengalir: hanya di sini bar bertambah
                     this.flowing = true;
 
-                    const until = Date.now() + 1100;
+                    const until = Date.now() + 600;
 
                     while (
                         Date.now() < until &&
@@ -685,8 +685,7 @@
 
                     if (this.loadingAborted(token) || this.finishing) break;
 
-                    await this.sleep(950); // cangkir terisi lagi
-                }
+                    await this.sleep(750); // cangkir terisi lagi
 
                 this.flowing = false;
                 this.pouring = false;
@@ -733,14 +732,14 @@
 
                 if (!this.pouring) {
                     this.pouring = true;
-                    await this.sleep(450);
+                    await this.sleep(150);
                 }
 
                 this.flowing = true;
 
                 while (this.loadingProgress < 100 && !this.loadingAborted(token)) {
                     this.loadingProgress = Math.min(100, this.loadingProgress + 4);
-                    await this.sleep(50);
+                    await this.sleep(20);
                 }
 
                 // 100% tercapai: tidak ada jeda lagi
@@ -790,20 +789,17 @@
                     });
 
                     // Laravel mengembalikan redirect menuju halaman sesuai role.
-                    if (response.ok && response.redirected) {
-                        const type = response.headers.get('content-type') || '';
-                        const url  = response.url;
+                        if (response.ok && response.redirected) {
+                        const url = response.url;
 
-                        // server sudah selesai (login + dashboard). Tuang sisa kopi sampai 100%.
-                        const html = type.includes('text/html') ? await response.text() : null;
-
+                        // Jangan pakai document.write: Alpine di halaman baru tidak akan menyala.
+                        // Pakai navigasi biasa supaya dashboard dimuat utuh dan semua JS berjalan.
                         await this.finishLoading();
 
                         // 100% -> jeda 0,9 detik, lalu masuk
                         await this.sleep(900);
 
-                        if (html) this.enterDashboard(html, url);
-                        else window.location.assign(url);
+                        window.location.assign(url);
 
                         return;
                     }
@@ -883,7 +879,7 @@
         const ease = [0.4, 0, 0.2, 1];
 
         const EMPTY = 28;      // posisi kopi saat cangkir kosong
-        const POUR_MS = 2.4;   // lama kopi mengalir
+        const POUR_MS = 1.4;   // lama kopi mengalir
 
         // batas potong tumpahan (bawahnya dilonggarkan agar tepi bergelombang tidak terpotong)
         const SPILL_FROM = 'inset(0px 0px -20px 78%)';
