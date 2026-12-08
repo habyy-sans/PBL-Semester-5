@@ -687,6 +687,7 @@
 
                     await this.sleep(750); // cangkir terisi lagi
                 }
+
                 this.flowing = false;
                 this.pouring = false;
             },
