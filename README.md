@@ -21,6 +21,22 @@ Laravel is a web application framework with expressive, elegant syntax. We belie
 
 Laravel is accessible, powerful, and provides tools required for large, robust applications.
 
+## Menjalankan dengan Docker
+
+Docker Compose menjalankan PHP-FPM, Nginx, Caddy, dan Redis. PostgreSQL tetap menggunakan Supabase; Redis dipakai untuk cache dan session. File unggahan disimpan di Docker volume.
+
+1. Pastikan Docker Engine dan Docker Compose tersedia.
+2. Siapkan `.env` dari `.env.production.example` di VPS atau gunakan konfigurasi development terpisah untuk uji lokal. Isi `APP_KEY`, URL/domain, kredensial Supabase, dan kunci Midtrans; jangan commit `.env` atau gunakan kredensial produksi untuk uji lokal.
+3. Build image: `docker compose build`.
+4. Jika belum memiliki `APP_KEY`, jalankan `docker compose run --rm --no-deps --entrypoint php app artisan key:generate --show`, lalu salin hasilnya ke `APP_KEY` di `.env`. Jangan mengganti key setelah pengguna mulai memakai aplikasi.
+5. Jalankan `docker compose up -d`.
+6. Untuk pengujian lokal tanpa domain, buka `http://localhost:8080`. Untuk VPS, atur `APP_DOMAIN`, `APP_URL`, port `80`/`443`, arahkan DNS domain ke VPS, dan izinkan port tersebut di firewall. Caddy akan mengurus HTTPS setelah DNS mengarah dengan benar.
+7. Periksa layanan dengan `docker compose ps` dan log dengan `docker compose logs -f --tail=100`.
+
+Jalankan migrasi secara terpisah hanya setelah memastikan `.env` menunjuk ke database yang benar dan backup tersedia: `docker compose run --rm app php artisan migrate --force`. Migrasi tidak dijalankan otomatis saat container mulai. Letakkan VPS sedekat mungkin dengan region Supabase (Tokyo) untuk mengurangi latency database.
+
+Container mengaktifkan cache konfigurasi dan view saat mulai, PHP OPcache, dan cache aset Vite. Route cache tidak diaktifkan karena aplikasi memiliki route berbasis closure. Optimasi mengurangi pekerjaan berulang, tetapi waktu respons tetap bergantung pada VPS, jaringan, dan query database.
+
 ## Learning Laravel
 
 Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
