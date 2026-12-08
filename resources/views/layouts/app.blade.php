@@ -11,6 +11,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
+    <meta name="turbo-cache-control" content="no-cache">
 
     <title>@yield('title', 'KopSync') - KopSync</title>
 
@@ -43,16 +44,17 @@
     <x-sidebar :role="$role" />
 
     <main id="main-content" class="main-content">
+        <turbo-frame id="role-page" data-turbo-action="replace">
+            <x-header :role="$role" />
 
-        <x-header :role="$role" />
+            <div class="page-container">
+                @yield('content')
+            </div>
 
-        <div class="page-container">
-            @yield('content')
-        </div>
+            @stack('scripts')
+        </turbo-frame>
 
     </main>
-
-    @stack('scripts')
 
 </body>
 

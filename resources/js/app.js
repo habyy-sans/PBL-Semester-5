@@ -1,4 +1,5 @@
 import Alpine from 'alpinejs';
+import '@hotwired/turbo';
 import notificationBell from './notifications';
 import './scroll-autohide';
 
@@ -7,6 +8,31 @@ window.Alpine = Alpine;
 Alpine.data('notificationBell', notificationBell);
 
 Alpine.start();
+
+window.addEventListener('pageshow', (event) => {
+    if (event.persisted) {
+        window.location.reload();
+    }
+});
+
+const updateSidebarActiveState = () => {
+    const currentPath = window.location.pathname.replace(/\/+$/, '') || '/';
+
+    document.querySelectorAll('#sidebar .menu-item').forEach((link) => {
+        const linkPath = new URL(link.href, window.location.origin).pathname.replace(/\/+$/, '') || '/';
+        const isActive = currentPath === linkPath || currentPath.startsWith(`${linkPath}/`);
+
+        link.classList.toggle('active', isActive);
+        if (isActive) {
+            link.setAttribute('aria-current', 'page');
+        } else {
+            link.removeAttribute('aria-current');
+        }
+    });
+};
+
+document.addEventListener('turbo:load', updateSidebarActiveState);
+document.addEventListener('turbo:frame-load', updateSidebarActiveState);
 
 document.addEventListener('click', (event) => {
     const closeTrigger = event.target instanceof Element
@@ -35,7 +61,12 @@ document.addEventListener('click', (event) => {
 document.addEventListener('change', (event) => {
     const target = event.target;
     if (target instanceof Element && target.matches('[data-auto-submit]')) {
-        target.form?.submit();
+        const form = target.form;
+        if (form && typeof form.requestSubmit === 'function') {
+            form.requestSubmit();
+        } else {
+            form?.submit();
+        }
     }
 });
 

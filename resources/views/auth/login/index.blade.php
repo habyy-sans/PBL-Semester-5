@@ -5,7 +5,7 @@
 @section('content')
 
 {{-- Kalau halaman dimuat ulang karena login gagal, langsung tampilkan form agar pesan error terlihat --}}
-@php($startForm = (bool) ($errors->any() || old('identifier')))
+@php($startForm = $errors->any())
 
 <noscript>
     <style>
@@ -259,7 +259,8 @@
                 action="{{ route('login.attempt') }}"
                 novalidate
                 @submit="onSubmit($event)"
-                @pageshow.window="stopLoading()"
+                @pageshow.window="stopLoading(); if ($event.persisted) clearCredentials()"
+                @pagehide.window="clearCredentials()"
             >
 
                 @csrf
@@ -283,7 +284,6 @@
                             :class="{ 'has-error': clientError.identifier }"
                             placeholder="Masukkan email atau username"
                             autocomplete="username"
-                            value="{{ old('identifier') }}"
                             x-ref="identifier"
                             @input="clientError.identifier = ''"
                         >
@@ -541,6 +541,12 @@
                     if (id && !id.value) id.focus();
                     else if (pw) pw.focus();
                 }, ms);
+            },
+
+            clearCredentials() {
+                this.$refs.identifier.value = '';
+                this.$refs.password.value = '';
+                this.showPassword = false;
             },
 
             tick() {
@@ -817,6 +823,7 @@
                             data.message ||
                             'Login gagal. Periksa kembali akun dan password.';
 
+                        this.clearCredentials();
                         this.stopLoading();
                         this.shake();
                         return;

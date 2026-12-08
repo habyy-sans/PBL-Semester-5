@@ -49,6 +49,9 @@ class UiBugfixTest extends TestCase
         $response = $this->actingAs($dcUser)->get(route('dc.shipment'));
 
         $response->assertOk();
+        $response->assertSee('<turbo-frame id="role-page"', false);
+        $response->assertSee('data-turbo-action="replace"', false);
+        $response->assertSee('data-turbo-frame="role-page"', false);
         $response->assertDontSee('<icon name="printer"', false);
         $response->assertSee('<svg', false);
     }
