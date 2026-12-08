@@ -32,7 +32,19 @@ class MenuProduk extends Model
      */
     public function getGambarUrlAttribute(): ?string
     {
-        return $this->gambar ? Storage::disk('public')->url($this->gambar) : null;
+        if (! $this->gambar) {
+            return null;
+        }
+
+        $disk = config('filesystems.menu_image_disk');
+
+        // Disk lokal: pakai asset() supaya mengikuti host yang sedang dipakai.
+        if ($disk === 'public') {
+            return asset('storage/'.ltrim($this->gambar, '/'));
+        }
+
+        // Disk cloud (Supabase Storage): URL publik dari bucket.
+        return Storage::disk($disk)->url($this->gambar);
     }
 
     public function kategori(): BelongsTo
