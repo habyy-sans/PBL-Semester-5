@@ -45,6 +45,7 @@
                     <a
                         href="{{ route($item['route']) }}"
                         class="menu-item {{ $isActive ? 'active' : '' }}"
+                        data-turbo-frame="role-page"
                         @if ($isActive) aria-current="page" @endif
                         @click="sidebarOpen = false"
                     >

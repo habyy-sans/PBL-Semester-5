@@ -8,3 +8,7 @@
 @import "./bahan-baku.css";
 @import "./admin.css";
 @import "./responsive.css";
+
+turbo-frame#role-page {
+    display: block;
+}
