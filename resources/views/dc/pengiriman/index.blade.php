@@ -385,10 +385,10 @@
 
 @endsection
 
-@push('scripts')
-<script>
+@push('alpine-scripts')
+<script data-turbo-eval-before>
     // Data Surat Jalan berasal dari database.
-    function shipmentPage() {
+    window.shipmentPage = function () {
 
         return {
 

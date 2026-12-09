@@ -245,6 +245,7 @@
 
 @push('scripts')
 <script>
+(() => {
     const minimumDialog = document.getElementById('minimum-dialog');
     const minimumForm = document.getElementById('minimum-form');
     const minimumValue = document.getElementById('minimum-value');
@@ -287,5 +288,6 @@
     });
 
     minimumValue?.addEventListener('input', updateStatusPreview);
+})();
 </script>
 @endpush

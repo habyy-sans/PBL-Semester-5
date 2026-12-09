@@ -226,6 +226,7 @@
 
 @push('scripts')
 <script>
+(() => {
     const clearDialog = document.getElementById('clear-recipe-dialog');
     const clearForm = document.getElementById('clear-recipe-form');
     const clearTitle = document.getElementById('clear-recipe-title');
@@ -241,5 +242,6 @@
             clearDialog.showModal();
         });
     });
+})();
 </script>
 @endpush

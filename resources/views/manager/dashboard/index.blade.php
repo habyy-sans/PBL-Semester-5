@@ -222,7 +222,7 @@
 
 </div>
 
-<script>
+<script data-turbo-eval-before>
     // Data dari backend (lihat Manager\DashboardController)
     window.KOPSYNC = @json($payload);
 </script>

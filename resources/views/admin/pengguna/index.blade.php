@@ -214,6 +214,7 @@
 
 @push('scripts')
 <script>
+(() => {
     const actionDialog = document.getElementById('user-action-dialog');
     const actionForm = document.getElementById('user-action-form');
     const actionMethod = document.getElementById('user-action-dialog-method');
@@ -252,5 +253,6 @@
             actionDialog.showModal();
         });
     });
+})();
 </script>
 @endpush
