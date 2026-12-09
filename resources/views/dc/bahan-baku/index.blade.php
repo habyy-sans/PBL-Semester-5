@@ -635,9 +635,9 @@
 @endsection
 
 
-@push('scripts')
-<script>
-    function bahanBakuPage(initialItems) {
+@push('alpine-scripts')
+<script data-turbo-eval-before>
+    window.bahanBakuPage = function (initialItems) {
         return {
             items: initialItems || [],
             search: '',

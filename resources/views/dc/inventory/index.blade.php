@@ -149,9 +149,9 @@
 @endsection
 
 
-@push('scripts')
-<script>
-    function dcStockPage() {
+@push('alpine-scripts')
+<script data-turbo-eval-before>
+    window.dcStockPage = function () {
 
         return {
 

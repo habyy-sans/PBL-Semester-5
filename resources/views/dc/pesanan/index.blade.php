@@ -369,10 +369,10 @@
 
 @endsection
 
-@push('scripts')
-<script>
+@push('alpine-scripts')
+<script data-turbo-eval-before>
     // Data pesanan dan stok berasal dari database melalui OrderController.
-    function orderPage() {
+    window.orderPage = function () {
 
         return {
 

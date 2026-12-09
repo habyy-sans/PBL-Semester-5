@@ -105,7 +105,7 @@
 </div>
 
 @pushOnce('scripts')
-<script>
+<script data-turbo-eval-before>
     window.createRecipeState = (config) => ({
         inputName: config.inputName || 'items',
         ingredients: config.ingredients || [],

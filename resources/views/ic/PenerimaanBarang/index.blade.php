@@ -347,10 +347,10 @@
 
 @endsection
 
-@push('scripts')
-<script>
+@push('alpine-scripts')
+<script data-turbo-eval-before>
     // Data penerimaan berasal dari database; konfirmasi dan perubahan stok diproses server.
-    function receivingPage() {
+    window.receivingPage = function () {
 
         return {
 

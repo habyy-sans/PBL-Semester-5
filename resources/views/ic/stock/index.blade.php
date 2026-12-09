@@ -132,10 +132,10 @@
 
 @endsection
 
-@push('scripts')
-<script>
+@push('alpine-scripts')
+<script data-turbo-eval-before>
     // DATA dari database (via StockController).
-    function stockPage() {
+    window.stockPage = function () {
 
         return {
 
@@ -144,6 +144,9 @@
             search: '',
             category: '',
             status: '',
+
+            _refreshTimer: null,
+            _visibilityHandler: null,
 
             // Perbarui stok otomatis tiap 10 detik (berhenti saat tab tidak aktif).
             init() {
@@ -183,13 +186,27 @@
                     }
                 };
 
-                setInterval(refresh, 10000);
+                this._refreshTimer = setInterval(refresh, 10000);
 
-                document.addEventListener('visibilitychange', () => {
+                this._visibilityHandler = () => {
                     if (!document.hidden) {
                         refresh();
                     }
-                });
+                };
+
+                document.addEventListener('visibilitychange', this._visibilityHandler);
+            },
+
+            destroy() {
+                if (this._refreshTimer) {
+                    clearInterval(this._refreshTimer);
+                    this._refreshTimer = null;
+                }
+
+                if (this._visibilityHandler) {
+                    document.removeEventListener('visibilitychange', this._visibilityHandler);
+                    this._visibilityHandler = null;
+                }
             },
 
             labels: {

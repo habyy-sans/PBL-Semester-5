@@ -82,6 +82,18 @@ function formatSingkat(value) {
 }
 
 
+function initManagerDashboard() {
+    if (!document.getElementById('stockChart') && !document.getElementById('omzetChart')) {
+        return;
+    }
+
+    ['stockChart', 'omzetChart', 'radarChart'].forEach((id) => {
+        const canvas = document.getElementById(id);
+        if (canvas) {
+            Chart.getChart(canvas)?.destroy();
+        }
+    });
+
 /* =========================================================
    DATA DEMO (dikirim dari blade, nanti dari backend)
 ========================================================= */
@@ -871,3 +883,7 @@ createStockChart('7');
 createOmzetChart('daily');
 createRadarChart();
 renderRecentTransactions('All');
+}
+
+window.initManagerDashboard = initManagerDashboard;
+initManagerDashboard();

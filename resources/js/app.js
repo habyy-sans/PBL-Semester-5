@@ -34,6 +34,90 @@ const updateSidebarActiveState = () => {
 document.addEventListener('turbo:load', updateSidebarActiveState);
 document.addEventListener('turbo:frame-load', updateSidebarActiveState);
 
+const loadedModuleUrls = new Set(
+    Array.from(document.querySelectorAll('script[type="module"][src]')).map((el) => el.src)
+);
+
+const isExecutableInlineScript = (script) => {
+    const type = (script.getAttribute('type') || '').trim().toLowerCase();
+    return type === '' || type === 'text/javascript' || type === 'application/javascript';
+};
+
+const executeInlineScript = (script) => {
+    const newScript = document.createElement('script');
+    Array.from(script.attributes).forEach((attr) => {
+        if (attr.name !== 'data-turbo-eval-before') {
+            newScript.setAttribute(attr.name, attr.value);
+        }
+    });
+    newScript.textContent = script.textContent;
+
+    try {
+        document.head.appendChild(newScript);
+    } catch (error) {
+        console.error('Failed to execute Turbo frame script:', error);
+    } finally {
+        newScript.remove();
+    }
+};
+
+document.addEventListener('turbo:before-frame-render', (event) => {
+    const frame = event.target;
+    if (!(frame instanceof Element) || frame.id !== 'role-page') {
+        return;
+    }
+
+    const defaultRender = event.detail?.render;
+    if (typeof defaultRender !== 'function') {
+        return;
+    }
+
+    event.detail.render = (currentFrame, newFrame) => {
+        const preScripts = [];
+        const postScripts = [];
+        const moduleScripts = [];
+
+        newFrame.querySelectorAll('script').forEach((script) => {
+            const type = (script.getAttribute('type') || '').trim().toLowerCase();
+            const rawSrc = script.getAttribute('src');
+
+            if (type === 'module' && rawSrc) {
+                moduleScripts.push(new URL(rawSrc, window.location.href).href);
+            } else if (!rawSrc && isExecutableInlineScript(script)) {
+                if (script.hasAttribute('data-turbo-eval-before')) {
+                    preScripts.push(script);
+                } else {
+                    postScripts.push(script);
+                }
+            }
+
+            script.remove();
+        });
+
+        preScripts.forEach(executeInlineScript);
+
+        if (typeof Alpine.destroyTree === 'function') {
+            Alpine.destroyTree(currentFrame);
+        }
+
+        defaultRender(currentFrame, newFrame);
+
+        postScripts.forEach(executeInlineScript);
+
+        moduleScripts.forEach((src) => {
+            if (!loadedModuleUrls.has(src)) {
+                loadedModuleUrls.add(src);
+                const mod = document.createElement('script');
+                mod.type = 'module';
+                mod.src = src;
+                document.head.appendChild(mod);
+            } else if (typeof window.initManagerDashboard === 'function') {
+                window.initManagerDashboard();
+            }
+        });
+    };
+});
+
 document.addEventListener('click', (event) => {
     const closeTrigger = event.target instanceof Element
         ? event.target.closest('[data-dialog-close]')

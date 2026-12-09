@@ -47,6 +47,8 @@
         <turbo-frame id="role-page" data-turbo-action="replace">
             <x-header :role="$role" />
 
+            @stack('alpine-scripts')
+
             <div class="page-container">
                 @yield('content')
             </div>

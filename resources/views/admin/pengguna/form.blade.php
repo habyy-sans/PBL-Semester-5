@@ -248,6 +248,7 @@
 
 @push('scripts')
 <script>
+(() => {
     const roleSelect = document.getElementById('role_key');
     const branchField = document.getElementById('branch-field');
     const dcField = document.getElementById('dc-field');
@@ -283,5 +284,6 @@
 
     roleSelect.addEventListener('change', updatePlacementFields);
     updatePlacementFields();
+})();
 </script>
 @endpush
