@@ -58,6 +58,57 @@ Jika tim membutuhkan URL HTTPS publik sementara sebelum membeli VPS dan domain (
 
 ---
 
+## 2B. Skema Live Laptop 24/7 + Domain + Cloudflare Named Tunnel (Tanpa VPS)
+
+Jika menggunakan satu laptop yang menyala 24/7 sebagai server dengan domain sendiri (tanpa menyewa VPS):
+
+### A. Persiapan Host Windows 24/7
+1. **Power & Sleep**: Buka *Settings -> System -> Power & battery*, atur *Screen and sleep* ke **Never** saat laptop terhubung ke charger.
+2. **Docker Desktop Autostart**: Buka *Docker Desktop -> Settings -> General*, centang **Start Docker Desktop when you sign in to your computer**.
+3. **Windows Update**: Atur *Active Hours* di *Settings -> Windows Update* agar Windows tidak melakukan restart mendadak di jam operasional.
+4. **Koneksi & Pendinginan**: Gunakan koneksi internet stabil (disarankan kabel LAN jika ada) dan pastikan sirkulasi udara laptop tidak terhalang.
+
+### B. Registrasi Domain dan Setup DNS Cloudflare
+1. Beli domain di registrar pilihan Anda (misalnya ekstensi `.my.id`, `.web.id`, `.id`, atau `.com`).
+2. Buat akun gratis di [Cloudflare](https://dash.cloudflare.com) dan klik **Add a site**, masukkan nama domain Anda, lalu pilih paket **Free**.
+3. Cloudflare akan menampilkan 2 alamat **Nameserver** (misalnya `*.ns.cloudflare.com`).
+4. Masuk ke panel registrar domain Anda, ganti Nameserver lama dengan Nameserver dari Cloudflare, lalu tunggu hingga status domain di Cloudflare berubah menjadi **Active** (biasanya beberapa menit hingga beberapa jam).
+5. Di menu **SSL/TLS -> Overview** pada Cloudflare, pastikan mode enkripsi disetel ke **Flexible** (karena tunnel mengirim traffic HTTP lokal ke `web:80`, sedangkan koneksi dari browser ke Cloudflare tetap HTTPS penuh).
+
+### C. Membuat Cloudflare Named Tunnel
+1. Buka [Cloudflare Zero Trust](https://one.dash.cloudflare.com) -> **Networks** -> **Tunnels** -> **Create a tunnel**.
+2. Pilih tipe konektor **Cloudflared**, beri nama tunnel (misalnya `kopsync-laptop`), lalu simpan.
+3. Pada halaman konfigurasi konektor, salin nilai token tunnel (string panjang setelah `--token`) ke variabel `CLOUDFLARE_TUNNEL_TOKEN` di file `.env`.
+4. Pada tab **Public Hostname**, klik **Add a public hostname**:
+   - **Subdomain / Domain**: pilih domain Anda (atau isi subdomain seperti `app`).
+   - **Service Type**: `HTTP`
+   - **URL**: `web:80`
+5. Simpan konfigurasi hostname.
+
+### D. Menjalankan Stack Live di Laptop 24/7
+1. Pastikan variabel berikut di `.env` sudah disesuaikan:
+   ```env
+   APP_ENV=production
+   APP_DEBUG=false
+   APP_URL=https://<domain-anda>
+   APP_DOMAIN=:80
+   WEB_HTTP_PORT=8080
+   WEB_HTTPS_PORT=8443
+   SESSION_SECURE_COOKIE=true
+   CLOUDFLARE_TUNNEL_TOKEN=<token-tunnel-anda>
+   MIDTRANS_WEBHOOK_URL=https://<domain-anda>/midtrans/webhook
+   ```
+   (`AppServiceProvider` otomatis memaksa skema URL Laravel ke `https://` saat `APP_URL` diawali `https://`).
+2. Jalankan seluruh container termasuk service `tunnel`:
+   ```powershell
+   docker compose --profile tunnel up -d --build
+   ```
+3. Cek status container dengan `docker compose --profile tunnel ps` dan pastikan container `tunnel` berstatus `Up`.
+4. Atur URL Webhook di Dashboard Midtrans ke `https://<domain-anda>/midtrans/webhook`.
+5. Uji akses `https://<domain-anda>/up` dan `https://<domain-anda>/login` dari HP menggunakan jaringan seluler (di luar WiFi lokal).
+
+---
+
 ## 3. Checklist Pengadaan VPS, Domain, dan Layanan Eksternal
 
 Saat tim siap melakukan pembelian/pengadaan:
