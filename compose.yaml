@@ -110,6 +110,20 @@ services:
     networks:
       - backend
 
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    profiles:
+      - tunnel
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: "${CLOUDFLARE_TUNNEL_TOKEN:-}"
+    depends_on:
+      web:
+        condition: service_healthy
+    networks:
+      - backend
+
 volumes:
   app_storage:
   redis_data:
