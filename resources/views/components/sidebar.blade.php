@@ -63,7 +63,7 @@
 
     <!-- LOGOUT -->
     <div class="sidebar-bottom">
-        <form method="POST" action="{{ route('logout') }}">
+        <form method="POST" action="{{ route('logout') }}"data-turbo="false">
             @csrf
 
             <button type="submit" class="logout-button">

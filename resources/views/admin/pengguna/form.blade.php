@@ -158,34 +158,32 @@
                     @error('dc_id')<span class="admin-field-error">{{ $message }}</span>@enderror
                 </div>
 
-                @unless ($pengguna)
-                    <div class="admin-form-field">
-                        <label for="password">Password awal <span class="required-mark">*</span></label>
-                        <input
-                            id="password"
-                            name="password"
-                            type="password"
-                            minlength="8"
-                            autocomplete="new-password"
-                            aria-invalid="{{ $errors->has('password') ? 'true' : 'false' }}"
-                            required
-                        >
-                        <span class="admin-field-help">Minimal 8 karakter.</span>
-                        @error('password')<span class="admin-field-error">{{ $message }}</span>@enderror
-                    </div>
+                <div class="admin-form-field">
+                    <label for="password">{{ $pengguna ? 'Password baru' : 'Password awal' }} @unless ($pengguna)<span class="required-mark">*</span>@endunless</label>
+                    <input
+                        id="password"
+                        name="password"
+                        type="password"
+                        minlength="8"
+                        autocomplete="new-password"
+                        aria-invalid="{{ $errors->has('password') ? 'true' : 'false' }}"
+                        @required(! $pengguna)
+                    >
+                    <span class="admin-field-help">{{ $pengguna ? 'Kosongkan jika password tidak ingin diubah. Minimal 8 karakter.' : 'Minimal 8 karakter.' }}</span>
+                    @error('password')<span class="admin-field-error">{{ $message }}</span>@enderror
+                </div>
 
-                    <div class="admin-form-field">
-                        <label for="password_confirmation">Konfirmasi password <span class="required-mark">*</span></label>
-                        <input
-                            id="password_confirmation"
-                            name="password_confirmation"
-                            type="password"
-                            minlength="8"
-                            autocomplete="new-password"
-                            required
-                        >
-                    </div>
-                @endunless
+                <div class="admin-form-field">
+                    <label for="password_confirmation">Konfirmasi password @unless ($pengguna)<span class="required-mark">*</span>@endunless</label>
+                    <input
+                        id="password_confirmation"
+                        name="password_confirmation"
+                        type="password"
+                        minlength="8"
+                        autocomplete="new-password"
+                        @required(! $pengguna)
+                    >
+                </div>
             </div>
 
             <div class="admin-form-actions">
@@ -248,7 +246,6 @@
 
 @push('scripts')
 <script>
-(() => {
     const roleSelect = document.getElementById('role_key');
     const branchField = document.getElementById('branch-field');
     const dcField = document.getElementById('dc-field');
@@ -284,6 +281,5 @@
 
     roleSelect.addEventListener('change', updatePlacementFields);
     updatePlacementFields();
-})();
 </script>
 @endpush

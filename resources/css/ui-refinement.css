@@ -467,3 +467,53 @@ body {
     background: #f4ece0;
     font-weight: var(--fw-medium);
 }
+
+.kop-select-native {
+    position: absolute !important;
+    width: 1px !important;
+    height: 1px !important;
+    padding: 0 !important;
+    margin: -1px !important;
+    overflow: hidden !important;
+    clip: rect(0, 0, 0, 0) !important;
+    clip-path: inset(50%) !important;
+    white-space: nowrap !important;
+    border: 0 !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
+}
+
+.kop-select-dropdown {
+    display: inline-flex;
+    min-width: 0;
+    max-width: 100%;
+}
+
+.main-content.main-content .kop-select-dropdown .kop-select-button {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.kop-select-button:focus-visible {
+    outline: 2px solid rgba(143, 71, 19, 0.4);
+    outline-offset: 2px;
+}
+
+.kop-select-button[aria-invalid="true"] {
+    border-color: var(--red);
+}
+
+.kop-select-dropdown .kop-select-list {
+    width: max-content;
+    max-width: min(360px, calc(100vw - 24px));
+    max-height: min(70vh, 300px);
+    max-height: min(70dvh, 300px);
+}
+
+.main-content.main-content .kop-select-dropdown .kop-select-list button {
+    white-space: normal;
+}

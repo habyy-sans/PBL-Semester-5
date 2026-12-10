@@ -118,9 +118,10 @@
 
                 <!-- PERIOD SWITCHER -->
                 <div class="dash-period-pills">
-                    <button type="button" class="dash-period-btn period-btn active" data-period="daily">Day</button>
-                    <button type="button" class="dash-period-btn period-btn" data-period="monthly">Month</button>
-                    <button type="button" class="dash-period-btn period-btn" data-period="yearly">Year</button>
+                    <button type="button" class="dash-period-btn period-btn active" data-period="daily">Hari</button>
+                    <button type="button" class="dash-period-btn period-btn" data-period="weekly">Minggu</button>
+                    <button type="button" class="dash-period-btn period-btn" data-period="monthly">Bulan</button>
+                    <button type="button" class="dash-period-btn period-btn" data-period="yearly">Tahun</button>
                 </div>
             </div>
 
@@ -166,7 +167,7 @@
                     <div class="dash-card-icon"><x-icon name="target" /></div>
                     <h3 class="dash-card-title">Items Performance</h3>
                 </div>
-                <span class="dash-kpi-subtext">Proporsi Pesanan</span>
+                <span class="dash-kpi-subtext" id="radarPeriodLabel">Proporsi Pesanan</span>
             </div>
 
             <div class="dash-radar-container">
@@ -179,7 +180,10 @@
             <div class="dash-card-header">
                 <div class="dash-card-title-group">
                     <div class="dash-card-icon"><x-icon name="clipboard-list" /></div>
-                    <h3 class="dash-card-title">Recent Transaction</h3>
+                    <div>
+                        <h3 class="dash-card-title">Recent Transaction</h3>
+                        <span class="dash-period-label" id="trxPeriodLabel"></span>
+                    </div>
                 </div>
 
                 <!-- CATEGORY TABS -->
@@ -222,7 +226,7 @@
 
 </div>
 
-<script data-turbo-eval-before>
+<script>
     // Data dari backend (lihat Manager\DashboardController)
     window.KOPSYNC = @json($payload);
 </script>

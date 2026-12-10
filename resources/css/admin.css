@@ -1676,6 +1676,11 @@ a.admin-stat-card:hover {
         max-width: none;
     }
 
+    .admin-toolbar .kop-select-dropdown {
+        flex: 1 1 100%;
+        width: 100% !important;
+    }
+
     .admin-toolbar-meta {
         margin-left: 0;
         width: 100%;

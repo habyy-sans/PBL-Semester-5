@@ -82,18 +82,6 @@ function formatSingkat(value) {
 }
 
 
-function initManagerDashboard() {
-    if (!document.getElementById('stockChart') && !document.getElementById('omzetChart')) {
-        return;
-    }
-
-    ['stockChart', 'omzetChart', 'radarChart'].forEach((id) => {
-        const canvas = document.getElementById(id);
-        if (canvas) {
-            Chart.getChart(canvas)?.destroy();
-        }
-    });
-
 /* =========================================================
    DATA DEMO (dikirim dari blade, nanti dari backend)
 ========================================================= */
@@ -154,11 +142,56 @@ const PREV_DATE   = LATEST_DATE ? toKey(addDays(parseDate(LATEST_DATE), -1)) : n
 const todayDone = DONE.filter((t) => t.date === LATEST_DATE);
 const LAST_TIME = todayDone.reduce((max, t) => Math.max(max, toMinutes(t.time)), 0);
 
-// Menggunakan subtotal aktual dari transaksi.
-const trxTotal = (t) => t.items.reduce(
-    (s, i) => s + (Number(i.subtotal) || 0),
-    0
-);
+/* ---------- FILTER PERIODE (dipakai grafik, radar, dan recent transaction) ---------- */
+
+let currentPeriod = 'daily';
+
+// Rentang tanggal tiap periode, dihitung mundur dari tanggal transaksi terakhir.
+function getPeriodRange(period) {
+    const end = parseDate(LATEST_DATE);
+    let start = end;
+
+    if (period === 'weekly') start = addDays(end, -6);
+    if (period === 'monthly') start = new Date(end.getFullYear(), end.getMonth(), 1);
+    if (period === 'yearly') start = new Date(end.getFullYear(), 0, 1);
+
+    return { start: toKey(start), end: toKey(end) };
+}
+
+const inPeriod = (t, period = currentPeriod) => {
+    const range = getPeriodRange(period);
+    return t.date >= range.start && t.date <= range.end;
+};
+
+function getPeriodLabel(period) {
+    const range = getPeriodRange(period);
+    const end = parseDate(range.end);
+
+    if (period === 'weekly') return `7 hari terakhir (${fmtDate(range.start)} – ${fmtDate(range.end)})`;
+    if (period === 'monthly') return `Bulan ${FULL_MONTHS[end.getMonth()]} ${end.getFullYear()}`;
+    if (period === 'yearly') return `Tahun ${end.getFullYear()}`;
+
+    return range.end === toKey(new Date()) ? 'Hari ini' : fmtDate(range.end);
+}
+
+// Kategori menu di database: Kopi, Non-Kopi, Snack, Makanan Berat.
+function categoryOf(menuId) {
+    const m = MENUS[menuId];
+    if (!m) return null;
+
+    const c = (m.category || '').toLowerCase();
+
+    if (c.includes('non')) return 'tea';
+    if (c.includes('coffee') || c.includes('kopi')) return 'coffee';
+    if (c.includes('tea') || c.includes('beverage') || c.includes('minuman')) return 'tea';
+
+    return 'snack';
+}
+
+const trxTotal = (t) => t.items.reduce((s, i) => {
+    const m = MENUS[i.menu];
+    return m ? s + m.price * i.qty : s;
+}, 0);
 
 const recipeCost = (menuId) => {
     const m = MENUS[menuId];
@@ -175,29 +208,6 @@ const recipeCost = (menuId) => {
 const trxHpp = (t) => t.items.reduce((s, i) => s + i.qty * recipeCost(i.menu), 0);
 
 const sum = (list, fn) => list.reduce((s, x) => s + fn(x), 0);
-
-// Format jumlah bahan berdasarkan kemasan.
-// Kemasan dibulatkan ke atas agar tidak menampilkan angka pecahan.
-function formatPackQuantity(amount, item) {
-    const quantity = Math.abs(Number(amount) || 0);
-    const size = Number(item?.size) || 1;
-    const pack = item?.pack || item?.unit || '';
-    const unit = item?.unit || '';
-
-    if (quantity <= 0) {
-        return `0 ${pack}`;
-    }
-
-    // Jika kurang dari satu kemasan, tampilkan satuan dasar.
-    if (quantity < size) {
-        return `${quantity.toLocaleString('id-ID')} ${unit}`;
-    }
-
-    // Jika mencapai satu kemasan atau lebih, bulatkan ke atas.
-    const packs = Math.ceil((quantity - 0.0000001) / size);
-
-    return `${packs.toLocaleString('id-ID')} ${pack}`;
-}
 
 // nilai rupiah dari mutasi waste pada satu tanggal
 function wasteOnDate(date) {
@@ -319,17 +329,15 @@ function renderAlerts() {
 
     if (lastWaste) {
         const reason = lastWaste.ref.replace('Waste · ', '');
-        const lines = lastWaste.lines.slice(0, 2)
+        const lines  = lastWaste.lines.slice(0, 2)
             .map((l) => {
                 const it = ITEMS[l.item];
-
-                if (!it) {
-                    return `${Math.abs(l.amount).toLocaleString('id-ID')}`;
-                }
-
-                return `${it.name} ${formatPackQuantity(l.amount, it)}`;
+                return it
+                    ? `${it.name} ${Math.abs(l.amount).toLocaleString('id-ID')} ${it.unit}`
+                    : `${Math.abs(l.amount).toLocaleString('id-ID')}`;
             })
             .join(', ');
+
         alerts.push({ color: 'red', title: 'Waste — ' + reason, text: lines, url: '/manager/alert' });
     }
 
@@ -542,95 +550,72 @@ const omzetCanvas = $('omzetChart');
 
 let omzetChart = null;
 
-// Harian dihitung dari transaksi demo (kumulatif per 2 jam, sampai jam transaksi terakhir).
-// Bulanan & tahunan BELUM ada datanya, jadi masih angka dummy (total per minggu / per bulan).
-const omzetDummy = {
-    monthly: {
-        labels: ['Minggu 1', 'Minggu 2', 'Minggu 3', 'Minggu 4'],
-        values: [4200000, 4900000, 5400000, 5900000],
-    },
-    yearly: {
-        labels: ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'],
-        values: [
-            17500000, 18200000, 19400000, 20100000, 21000000, 21800000,
-            22600000, 23000000, 23900000, 24500000, null, null,
-        ],
-    },
-};
+function emptyBuckets(count) {
+    return {
+        coffee: new Array(count).fill(0),
+        tea: new Array(count).fill(0),
+        snack: new Array(count).fill(0),
+    };
+}
+
+function addToBuckets(buckets, index, trx) {
+    trx.items.forEach((i) => {
+        const m = MENUS[i.menu];
+        const cat = categoryOf(i.menu);
+
+        if (m && cat) {
+            buckets[cat][index] += m.price * i.qty;
+        }
+    });
+}
 
 function buildOmzetData(period) {
+    const range = getPeriodRange(period);
+    const end = parseDate(range.end);
+    const rows = DONE.filter((t) => t.date >= range.start && t.date <= range.end);
+
+    // Minggu: 7 hari terakhir, satu titik per hari
+    if (period === 'weekly') {
+        const days = Array.from({ length: 7 }, (_, i) => addDays(end, i - 6));
+        const keys = days.map(toKey);
+        const buckets = emptyBuckets(7);
+
+        rows.forEach((t) => {
+            const idx = keys.indexOf(t.date);
+            if (idx >= 0) addToBuckets(buckets, idx, t);
+        });
+
+        return {
+            labels: days.map((d) => `${DAYS[d.getDay()]} ${d.getDate()}`),
+            ...buckets,
+        };
+    }
+
+    // Bulan: bulan berjalan, satu titik per minggu (tgl 1-7, 8-14, 15-21, 22-28, 29+)
     if (period === 'monthly') {
-        const end = parseDate(LATEST_DATE);
-        const labels = ['Minggu 1', 'Minggu 2', 'Minggu 3', 'Minggu 4'];
-        const coffee = [0, 0, 0, 0];
-        const tea    = [0, 0, 0, 0];
-        const snack  = [0, 0, 0, 0];
+        const weekOf = (day) => Math.min(Math.floor((day - 1) / 7), 4);
+        const count = weekOf(end.getDate()) + 1;
+        const buckets = emptyBuckets(count);
 
-        DONE.forEach((t) => {
-            const diffDays = Math.floor((end - parseDate(t.date)) / (1000 * 60 * 60 * 24));
-            if (diffDays >= 0 && diffDays < 28) {
-                const weekIdx = 3 - Math.floor(diffDays / 7);
-                t.items.forEach((i) => {
-                    const m = MENUS[i.menu];
-                    if (!m) return;
-                    const c = (m.category || '').toLowerCase();
-                    const val = m.price * i.qty;
-                    if (c.includes('coffee') && !c.includes('non')) coffee[weekIdx] += val;
-                    else if (c.includes('tea') || c.includes('non') || c.includes('beverage')) tea[weekIdx] += val;
-                    else snack[weekIdx] += val;
-                });
-            }
-        });
+        rows.forEach((t) => addToBuckets(buckets, weekOf(parseDate(t.date).getDate()), t));
 
-        if (coffee.some((v) => v > 0) || tea.some((v) => v > 0) || snack.some((v) => v > 0)) {
-            return { labels, coffee, tea, snack };
-        }
-
-        const dummy = omzetDummy.monthly;
         return {
-            labels: dummy.labels,
-            coffee: dummy.values.map((v) => (v === null ? null : Math.round(v * 0.55))),
-            tea:    dummy.values.map((v) => (v === null ? null : Math.round(v * 0.28))),
-            snack:  dummy.values.map((v) => (v === null ? null : Math.round(v * 0.17))),
+            labels: Array.from({ length: count }, (_, i) => `Minggu ${i + 1}`),
+            ...buckets,
         };
     }
 
+    // Tahun: tahun berjalan, satu titik per bulan (Jan sampai bulan terakhir ada data)
     if (period === 'yearly') {
-        const labels = MONTHS;
-        const coffee = new Array(12).fill(0);
-        const tea    = new Array(12).fill(0);
-        const snack  = new Array(12).fill(0);
+        const count = end.getMonth() + 1;
+        const buckets = emptyBuckets(count);
 
-        const currentYear = parseDate(LATEST_DATE).getFullYear();
-        DONE.forEach((t) => {
-            const d = parseDate(t.date);
-            if (d.getFullYear() === currentYear) {
-                const mIdx = d.getMonth();
-                t.items.forEach((i) => {
-                    const m = MENUS[i.menu];
-                    if (!m) return;
-                    const c = (m.category || '').toLowerCase();
-                    const val = m.price * i.qty;
-                    if (c.includes('coffee') && !c.includes('non')) coffee[mIdx] += val;
-                    else if (c.includes('tea') || c.includes('non') || c.includes('beverage')) tea[mIdx] += val;
-                    else snack[mIdx] += val;
-                });
-            }
-        });
+        rows.forEach((t) => addToBuckets(buckets, parseDate(t.date).getMonth(), t));
 
-        if (coffee.some((v) => v > 0) || tea.some((v) => v > 0) || snack.some((v) => v > 0)) {
-            return { labels, coffee, tea, snack };
-        }
-
-        const dummy = omzetDummy.yearly;
-        return {
-            labels: dummy.labels,
-            coffee: dummy.values.map((v) => (v === null ? null : Math.round(v * 0.55))),
-            tea:    dummy.values.map((v) => (v === null ? null : Math.round(v * 0.28))),
-            snack:  dummy.values.map((v) => (v === null ? null : Math.round(v * 0.17))),
-        };
+        return { labels: MONTHS.slice(0, count), ...buckets };
     }
 
+    // Hari: kumulatif per 2 jam sampai jam transaksi terakhir
     const slots = [8, 10, 12, 14, 16, 18, 20, 22];
     const used  = [];
 
@@ -642,20 +627,13 @@ function buildOmzetData(period) {
         }
     }
 
-    const calcCat = (hour, catType) => {
-        return Math.round(sum(
-            todayDone.filter((t) => toMinutes(t.time) <= hour * 60),
-            (t) => t.items.reduce((acc, i) => {
-                const m = MENUS[i.menu];
-                if (!m) return acc;
-                const c = (m.category || '').toLowerCase();
-                if (catType === 'coffee' && c.includes('coffee') && !c.includes('non')) return acc + m.price * i.qty;
-                if (catType === 'tea' && (c.includes('tea') || c.includes('non') || c.includes('beverage'))) return acc + m.price * i.qty;
-                if (catType === 'snack' && (c.includes('snack') || c.includes('makan') || c.includes('food'))) return acc + m.price * i.qty;
-                return acc;
-            }, 0)
-        ));
-    };
+    const calcCat = (hour, cat) => Math.round(sum(
+        todayDone.filter((t) => toMinutes(t.time) <= hour * 60),
+        (t) => t.items.reduce((acc, i) => {
+            const m = MENUS[i.menu];
+            return m && categoryOf(i.menu) === cat ? acc + m.price * i.qty : acc;
+        }, 0)
+    ));
 
     return {
         labels: used.map((h) => pad(h) + '.00'),
@@ -747,14 +725,21 @@ function createOmzetChart(period = 'daily') {
 
 const periodButtons = document.querySelectorAll('.period-btn');
 
-periodButtons.forEach((button) => {
-    button.addEventListener('click', () => {
-        periodButtons.forEach((btn) => btn.classList.remove('active'));
+// Satu filter untuk tiga bagian: grafik omzet, radar, dan recent transaction.
+function applyPeriod(period) {
+    currentPeriod = period;
 
-        button.classList.add('active');
-
-        createOmzetChart(button.dataset.period);
+    periodButtons.forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.period === period);
     });
+
+    createOmzetChart(period);
+    createRadarChart();
+    renderRecentTransactions();
+}
+
+periodButtons.forEach((button) => {
+    button.addEventListener('click', () => applyPeriod(button.dataset.period));
 });
 
 
@@ -771,13 +756,14 @@ function createRadarChart() {
     const menuCounts = {};
     Object.keys(MENUS).forEach((id) => menuCounts[id] = 0);
 
-    TRX.forEach((t) => {
-        if (t.status === 'selesai') {
-            t.items.forEach((i) => {
-                menuCounts[i.menu] = (menuCounts[i.menu] || 0) + i.qty;
-            });
-        }
+    DONE.filter((t) => inPeriod(t)).forEach((t) => {
+        t.items.forEach((i) => {
+            menuCounts[i.menu] = (menuCounts[i.menu] || 0) + i.qty;
+        });
     });
+
+    const radarLabel = $('radarPeriodLabel');
+    if (radarLabel) radarLabel.textContent = 'Proporsi Pesanan · ' + getPeriodLabel(currentPeriod);
 
     const sortedMenuIds = Object.keys(MENUS).sort((a, b) => menuCounts[b] - menuCounts[a]).slice(0, 6);
     const labels = sortedMenuIds.map((id) => MENUS[id]?.name || 'Menu #' + id);
@@ -834,30 +820,38 @@ function createRadarChart() {
    RECENT TRANSACTIONS TABLE
 ========================================================= */
 
-function renderRecentTransactions(catFilter = 'All') {
+const TRX_MAX_ROWS = 50;
+const TRX_CAT_MAP = { Coffee: 'coffee', Tea: 'tea', Snack: 'snack' };
+
+let activeTrxCat = 'All';
+
+function renderRecentTransactions(catFilter = activeTrxCat) {
     const tbody = $('recentTrxBody');
     if (!tbody) return;
 
-    let filtered = TRX.slice(0, 15);
+    activeTrxCat = catFilter;
+
+    // Hanya transaksi selesai pada periode yang sedang dipilih di filter grafik.
+    let filtered = DONE.filter((t) => inPeriod(t));
 
     if (catFilter !== 'All') {
-        filtered = filtered.filter((t) => t.items.some((i) => {
-            const m = MENUS[i.menu];
-            if (!m) return false;
-            const c = (m.category || '').toLowerCase();
-            if (catFilter === 'Coffee') return c.includes('coffee') && !c.includes('non');
-            if (catFilter === 'Tea') return c.includes('tea') || c.includes('non');
-            if (catFilter === 'Snack') return c.includes('snack') || c.includes('makan');
-            return true;
-        }));
+        filtered = filtered.filter((t) => t.items.some((i) => categoryOf(i.menu) === TRX_CAT_MAP[catFilter]));
+    }
+
+    const periodLabel = $('trxPeriodLabel');
+    if (periodLabel) {
+        const shown = Math.min(filtered.length, TRX_MAX_ROWS);
+        periodLabel.textContent = getPeriodLabel(currentPeriod) + ' · ' + (filtered.length > TRX_MAX_ROWS
+            ? `${shown} terbaru dari ${filtered.length} transaksi`
+            : `${filtered.length} transaksi`);
     }
 
     if (!filtered.length) {
-        tbody.innerHTML = '<tr><td colspan="4" style="text-align:center; padding:24px; color:var(--pos-muted);">Belum ada transaksi di kategori ini.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="4" style="text-align:center; padding:24px; color:var(--pos-muted);">Belum ada transaksi pada periode / kategori ini.</td></tr>';
         return;
     }
 
-    tbody.innerHTML = filtered.slice(0, 5).map((t) => {
+    tbody.innerHTML = filtered.slice(0, TRX_MAX_ROWS).map((t) => {
         const total = trxTotal(t);
         const itemNames = t.items.map((i) => MENUS[i.menu]?.name || 'Item').join(', ');
         const cashierName = t.cashier || 'Kasir';
@@ -906,10 +900,4 @@ trxFilterTabs.forEach((btn) => {
 renderSummary();
 renderAlerts();
 createStockChart('7');
-createOmzetChart('daily');
-createRadarChart();
-renderRecentTransactions('All');
-}
-
-window.initManagerDashboard = initManagerDashboard;
-initManagerDashboard();
+applyPeriod('daily');

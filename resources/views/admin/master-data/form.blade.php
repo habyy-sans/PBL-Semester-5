@@ -25,12 +25,14 @@
             : [['bahan_id' => '', 'jumlah_bahan' => '']];
     }
 
-    // Saat edit, bagian resep selalu tampil (tidak ada checkbox "buat varian default").
-    $initialDefaultVariant = $record !== null
+    // Form edit sama persis dengan form tambah. Bedanya hanya kalau varian "Regular" sudah ada:
+    // checkbox otomatis tercentang (dikunci) dan resepnya langsung terisi.
+    $hasExistingVariant = $record !== null && ($hasDefaultVariant ?? false);
+    $initialDefaultVariant = $hasExistingVariant
         ? true
         : ($errors->any()
             ? (bool) old('buat_varian_default')
-            : (bool) old('buat_varian_default', true));
+            : ($record !== null ? false : (bool) old('buat_varian_default', true)));
     $initialSellingPrice = (float) old('harga_jual', $record?->harga_jual ?? 0);
 @endphp
 <section class="page active admin-panel">
@@ -90,6 +92,10 @@
                         $checkedState = $errors->any()
                             ? (bool) old($name)
                             : (bool) old($name, $field['default'] ?? false);
+
+                        if ($hasOptionalRecipe && $name === 'buat_varian_default') {
+                            $checkedState = $initialDefaultVariant;
+                        }
                     @endphp
 
                     <div class="admin-form-field {{ in_array($type, ['textarea', 'checkbox', 'image'], true) ? 'full-width' : '' }}">
@@ -104,11 +110,15 @@
                                         x-model="isEnabled"
                                     @endif
                                     @checked($checkedState)
+                                    @disabled($hasExistingVariant && $name === 'buat_varian_default')
                                 >
                                 <div>
                                     <label class="admin-checkbox-label" for="field-{{ $name }}">{{ $field['label'] }}</label>
                                     @if (! empty($field['help']))
                                         <p class="admin-field-help">{{ $field['help'] }}</p>
+                                    @endif
+                                    @if ($hasExistingVariant && $name === 'buat_varian_default')
+                                        <p class="admin-field-help">Varian "{{ $recipeVariantName ?? 'Regular' }}" sudah ada untuk menu ini, jadi resepnya bisa langsung diubah di bawah.</p>
                                     @endif
                                 </div>
                             </div>
@@ -245,7 +255,7 @@
                 <div class="admin-optional-recipe" x-show="isEnabled" x-cloak>
                     <div class="admin-optional-recipe-head">
                         <div>
-                            @if ($record)
+                            @if ($hasExistingVariant)
                                 <h4>Resep Varian "{{ $recipeVariantName ?? 'Regular' }}"</h4>
                                 <p>Ubah bahan baku per porsi di sini. Untuk mengosongkan seluruh resep, gunakan halaman Resep Menu.</p>
                             @else
