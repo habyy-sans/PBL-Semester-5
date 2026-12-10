@@ -142,10 +142,11 @@ const PREV_DATE   = LATEST_DATE ? toKey(addDays(parseDate(LATEST_DATE), -1)) : n
 const todayDone = DONE.filter((t) => t.date === LATEST_DATE);
 const LAST_TIME = todayDone.reduce((max, t) => Math.max(max, toMinutes(t.time)), 0);
 
-const trxTotal = (t) => t.items.reduce((s, i) => {
-    const m = MENUS[i.menu];
-    return m ? s + m.price * i.qty : s;
-}, 0);
+// Menggunakan subtotal aktual dari transaksi.
+const trxTotal = (t) => t.items.reduce(
+    (s, i) => s + (Number(i.subtotal) || 0),
+    0
+);
 
 const recipeCost = (menuId) => {
     const m = MENUS[menuId];
@@ -162,6 +163,29 @@ const recipeCost = (menuId) => {
 const trxHpp = (t) => t.items.reduce((s, i) => s + i.qty * recipeCost(i.menu), 0);
 
 const sum = (list, fn) => list.reduce((s, x) => s + fn(x), 0);
+
+// Format jumlah bahan berdasarkan kemasan.
+// Kemasan dibulatkan ke atas agar tidak menampilkan angka pecahan.
+function formatPackQuantity(amount, item) {
+    const quantity = Math.abs(Number(amount) || 0);
+    const size = Number(item?.size) || 1;
+    const pack = item?.pack || item?.unit || '';
+    const unit = item?.unit || '';
+
+    if (quantity <= 0) {
+        return `0 ${pack}`;
+    }
+
+    // Jika kurang dari satu kemasan, tampilkan satuan dasar.
+    if (quantity < size) {
+        return `${quantity.toLocaleString('id-ID')} ${unit}`;
+    }
+
+    // Jika mencapai satu kemasan atau lebih, bulatkan ke atas.
+    const packs = Math.ceil((quantity - 0.0000001) / size);
+
+    return `${packs.toLocaleString('id-ID')} ${pack}`;
+}
 
 // nilai rupiah dari mutasi waste pada satu tanggal
 function wasteOnDate(date) {
@@ -283,15 +307,17 @@ function renderAlerts() {
 
     if (lastWaste) {
         const reason = lastWaste.ref.replace('Waste · ', '');
-        const lines  = lastWaste.lines.slice(0, 2)
+        const lines = lastWaste.lines.slice(0, 2)
             .map((l) => {
                 const it = ITEMS[l.item];
-                return it
-                    ? `${it.name} ${Math.abs(l.amount).toLocaleString('id-ID')} ${it.unit}`
-                    : `${Math.abs(l.amount).toLocaleString('id-ID')}`;
+
+                if (!it) {
+                    return `${Math.abs(l.amount).toLocaleString('id-ID')}`;
+                }
+
+                return `${it.name} ${formatPackQuantity(l.amount, it)}`;
             })
             .join(', ');
-
         alerts.push({ color: 'red', title: 'Waste — ' + reason, text: lines, url: '/manager/alert' });
     }
 

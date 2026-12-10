@@ -70,6 +70,7 @@ class ReportController extends Controller
             'hpp' => (float) $dailyRows->sum('hpp'),
             'waste' => (float) $dailyRows->sum('waste'),
             'laba' => (float) $dailyRows->sum('laba'),
+            'hpp_missing_qty' => (int) $dailyRows->sum('hpp_missing_qty'),
         ];
 
         $totals['margin'] = $totals['omzet'] > 0
@@ -178,6 +179,7 @@ class ReportController extends Controller
                     'HPP',
                     'Waste',
                     'Jumlah Kejadian Waste',
+                    'Porsi Tanpa Resep (HPP Belum Tersedia)',
                     'Estimasi Laba',
                     'Margin (%)',
                 ]), ';');
@@ -190,6 +192,7 @@ class ReportController extends Controller
                         round($row['hpp'], 2),
                         round($row['waste'], 2),
                         $row['waste_count'],
+                        $row['hpp_missing_qty'] ?? 0,
                         round($row['laba'], 2),
                         round($row['margin'], 2),
                     ]), ';');
