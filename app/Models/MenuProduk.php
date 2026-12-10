@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['kategori_menu_id', 'nama_menu', 'harga_jual', 'emoji'])]
+#[Fillable(['kategori_menu_id', 'nama_menu', 'harga_jual', 'gambar'])]
 class MenuProduk extends Model
 {
     protected $table = 'menu_produk';

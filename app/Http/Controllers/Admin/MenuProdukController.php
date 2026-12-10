@@ -26,7 +26,13 @@ class MenuProdukController extends MasterDataController
         ],
         ['name' => 'nama_menu', 'label' => 'Nama menu', 'required' => true, 'max' => 150],
         ['name' => 'harga_jual', 'label' => 'Harga jual', 'type' => 'number', 'required' => true, 'min' => 0, 'step' => '0.01'],
-        // ['name' => 'emoji', 'label' => 'Emoji', 'required' => false, 'max' => 16],
+        [
+            'name' => 'gambar',
+            'label' => 'Foto Produk',
+            'type' => 'file',
+            'required' => false,
+            'accept' => 'image/*'
+        ],
     ];
 
     protected array $columns = [
