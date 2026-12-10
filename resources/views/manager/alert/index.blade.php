@@ -158,13 +158,27 @@
     const lastMut = latestMut ?? { date: new Date().toISOString().slice(0, 10), time: '00:00' };
 
     // ---------- HELPER ----------
-    // 3430 ml (isi 700) => "4 Botol 630 ml"
+    // Format jumlah stok berdasarkan kemasan.
+    // Jika kurang dari satu kemasan, gunakan satuan dasar.
+    // Jika sudah mencapai satu kemasan, bulatkan ke atas.
     const fmtStock = (key, amount) => {
         const i = ITEMS[key];
-        if (i.size === 1) return `${amount.toLocaleString('id-ID')} ${i.pack}`;
-        const p = Math.floor(amount / i.size);
-        const r = amount % i.size;
-        return `${p} ${i.pack}` + (r ? ` ${r.toLocaleString('id-ID')} ${i.unit}` : '');
+        const qty = Math.abs(Number(amount) || 0);
+        const size = Number(i.size) || 1;
+        const pack = i.pack || i.unit;
+        const unit = i.unit || '';
+
+        if (qty <= 0) {
+                return `0 ${pack}`;
+        }
+
+        if (qty < size) {
+                return `${qty.toLocaleString('id-ID')} ${unit}`;
+        }
+
+        const packs = Math.ceil((qty - 0.0000001) / size);
+
+        return `${packs.toLocaleString('id-ID')} ${pack}`;
     };
 
     const lineValue = l => (Math.abs(l.amount) / ITEMS[l.item].size) * ITEMS[l.item].price;
@@ -174,7 +188,8 @@
     const wasteReason = m => m.ref.replace('Waste · ', '').split(' · ')[0];
 
     const wasteLines = m => m.lines.map(l =>
-        `${ITEMS[l.item].name} ${Math.abs(l.amount).toLocaleString('id-ID')} ${ITEMS[l.item].unit}`).join(', ');
+        `${ITEMS[l.item].name} ${fmtStock(l.item, Math.abs(l.amount))}`
+    ).join(', ');
 
     // ---------- BANGUN DAFTAR ALERT ----------
     function buildAlerts() {
@@ -319,9 +334,8 @@
         const lines = m.lines.map(l => `
             <div class="summary-line">
                 <span>${esc(ITEMS[l.item].name)}</span>
-                <span>${Math.abs(l.amount).toLocaleString('id-ID')} ${esc(ITEMS[l.item].unit)} · ${rp(lineValue(l))}</span>
+                <span>${fmtStock(l.item, Math.abs(l.amount))} · ${rp(lineValue(l))}</span>
             </div>`).join('');
-
         openModal(`
             <div class="modal-box wide">
                 <h4>Waste · ${esc(wasteReason(m))}</h4>

@@ -110,6 +110,29 @@ class DashboardController extends Controller
         ]);
     }
 
+    /**
+     * Riwayat distribusi untuk Manager cabang.
+     */
+    public function distribution(Request $request): View
+    {
+        $cabangId = (int) $request->user()->cabang_id;
+
+        $shipments = SuratJalan::query()
+            ->where('cabang_id', $cabangId)
+            ->with([
+                'cabang',
+                'dc',
+                'detail.bahan',
+                'konfirmasi',
+            ])
+            ->orderByDesc('surat_jalan_id')
+            ->paginate(15);
+
+        return view('manager.distribution.index', [
+            'shipments' => $shipments,
+        ]);
+    }
+
     public function evaluateWaste(Request $request, int $alertId): JsonResponse
     {
         $alert = NotifikasiAlert::query()
@@ -170,11 +193,12 @@ class DashboardController extends Controller
                 },
                 'reason' => $trx->alasan_batal,
                 'items' => $trx->detail
-                    ->filter(fn ($line) => $line->varian !== null)
-                    ->map(fn ($line) => [
-                        'menu' => (string) $line->varian->menu_id,
-                        'qty' => (int) $line->qty,
-                    ])->values()->all(),
+                ->filter(fn ($line) => $line->varian !== null)
+                ->map(fn ($line) => [
+                    'menu' => (string) $line->varian->menu_id,
+                    'qty' => (int) $line->qty,
+                    'subtotal' => (float) $line->subtotal,
+                ])->values()->all(),
             ])
             ->values()
             ->all();

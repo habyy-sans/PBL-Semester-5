@@ -80,34 +80,58 @@ class ReportService
      *
      * @return array<int, array{date: string, count: int, omzet: float, hpp: float, waste: float, waste_count: int, laba: float, margin: float}>
      */
-    public function dailyProfit(?int $cabangId, ?string $from = null, ?string $to = null): array
-    {
+    public function dailyProfit(
+        ?int $cabangId,
+        ?string $from = null,
+        ?string $to = null
+    ): array {
         $portionCosts = $this->portionCosts();
-
         $perHari = [];
 
         TransaksiPenjualan::query()
             ->select(['transaksi_id', 'cabang_id', 'tanggal'])
             ->where('status', 'berhasil')
-            ->when($cabangId !== null, fn ($query) => $query->where('cabang_id', $cabangId))
-            ->when($from !== null, fn ($query) => $query->whereDate('tanggal', '>=', $from))
-            ->when($to !== null, fn ($query) => $query->whereDate('tanggal', '<=', $to))
+            ->when(
+                $cabangId !== null,
+                fn ($query) => $query->where('cabang_id', $cabangId)
+            )
+            ->when(
+                $from !== null,
+                fn ($query) => $query->whereDate('tanggal', '>=', $from)
+            )
+            ->when(
+                $to !== null,
+                fn ($query) => $query->whereDate('tanggal', '<=', $to)
+            )
             ->with(['detail:detail_id,transaksi_id,varian_id,qty,subtotal'])
             ->get()
             ->each(function ($trx) use (&$perHari, $portionCosts) {
                 $date = $trx->tanggal->toDateString();
+
+                $row = $perHari[$date] ?? [
+                    'count' => 0,
+                    'omzet' => 0.0,
+                    'hpp' => 0.0,
+                    'waste' => 0.0,
+                    'waste_count' => 0,
+                    'hpp_missing_qty' => 0,
+                ];
 
                 $omzet = 0.0;
                 $hpp = 0.0;
 
                 foreach ($trx->detail as $line) {
                     $omzet += (float) $line->subtotal;
-                    $hpp += (int) $line->qty * ($portionCosts[$line->varian_id] ?? 0.0);
+
+                    if (array_key_exists($line->varian_id, $portionCosts)) {
+                        $hpp += (int) $line->qty
+                            * $portionCosts[$line->varian_id];
+                    } else {
+                        $row['hpp_missing_qty'] += (int) $line->qty;
+                    }
                 }
 
-                $row = $perHari[$date] ?? ['count' => 0, 'omzet' => 0.0, 'hpp' => 0.0, 'waste' => 0.0, 'waste_count' => 0];
-
-                $row['count'] += 1;
+                $row['count']++;
                 $row['omzet'] += $omzet;
                 $row['hpp'] += $hpp;
 
@@ -117,17 +141,35 @@ class ReportService
         $unitCosts = $this->unitCosts();
 
         WasteLog::query()
-            ->when($cabangId !== null, fn ($query) => $query->where('cabang_id', $cabangId))
-            ->when($from !== null, fn ($query) => $query->whereDate('tanggal', '>=', $from))
-            ->when($to !== null, fn ($query) => $query->whereDate('tanggal', '<=', $to))
+            ->when(
+                $cabangId !== null,
+                fn ($query) => $query->where('cabang_id', $cabangId)
+            )
+            ->when(
+                $from !== null,
+                fn ($query) => $query->whereDate('tanggal', '>=', $from)
+            )
+            ->when(
+                $to !== null,
+                fn ($query) => $query->whereDate('tanggal', '<=', $to)
+            )
             ->get(['waste_id', 'bahan_id', 'qty', 'tanggal'])
             ->each(function ($waste) use (&$perHari, $unitCosts) {
                 $date = $waste->tanggal->toDateString();
 
-                $row = $perHari[$date] ?? ['count' => 0, 'omzet' => 0.0, 'hpp' => 0.0, 'waste' => 0.0, 'waste_count' => 0];
+                $row = $perHari[$date] ?? [
+                    'count' => 0,
+                    'omzet' => 0.0,
+                    'hpp' => 0.0,
+                    'waste' => 0.0,
+                    'waste_count' => 0,
+                    'hpp_missing_qty' => 0,
+                ];
 
-                $row['waste'] += (float) $waste->qty * ($unitCosts[$waste->bahan_id] ?? 0.0);
-                $row['waste_count'] += 1;
+                $row['waste'] += (float) $waste->qty
+                    * ($unitCosts[$waste->bahan_id] ?? 0.0);
+
+                $row['waste_count']++;
 
                 $perHari[$date] = $row;
             });
@@ -145,8 +187,11 @@ class ReportService
                     'hpp' => $row['hpp'],
                     'waste' => $row['waste'],
                     'waste_count' => $row['waste_count'],
+                    'hpp_missing_qty' => $row['hpp_missing_qty'],
                     'laba' => $laba,
-                    'margin' => $row['omzet'] > 0 ? $laba / $row['omzet'] * 100 : 0.0,
+                    'margin' => $row['omzet'] > 0
+                        ? ($laba / $row['omzet']) * 100
+                        : 0.0,
                 ];
             })
             ->values()
@@ -158,66 +203,110 @@ class ReportService
      *
      * @return array<int, array{menu_id: int, name: string, qty: int, omzet: float, hpp: float, laba: float}>
      */
-    public function menuSales(?int $cabangId, ?string $from = null, ?string $to = null): array
-    {
-        $portionCosts = $this->portionCosts();
+    public function menuSales(
+    ?int $cabangId,
+    ?string $from = null,
+    ?string $to = null
+): array {
+    $portionCosts = $this->portionCosts();
 
-        $grouped = TransaksiPenjualan::query()
-            ->select(['transaksi_id', 'cabang_id', 'tanggal'])
-            ->where('status', 'berhasil')
-            ->when($cabangId !== null, fn ($query) => $query->where('cabang_id', $cabangId))
-            ->when($from !== null, fn ($query) => $query->whereDate('tanggal', '>=', $from))
-            ->when($to !== null, fn ($query) => $query->whereDate('tanggal', '<=', $to))
-            ->with(['detail.varian'])
-            ->get()
-            ->flatMap(fn ($trx) => $trx->detail)
-            ->groupBy(fn ($line) => $line->varian?->menu_id)
-            ->filter(fn ($group, $menuId) => $menuId !== null);
+    $grouped = TransaksiPenjualan::query()
+        ->select(['transaksi_id', 'cabang_id', 'tanggal'])
+        ->where('status', 'berhasil')
+        ->when(
+            $cabangId !== null,
+            fn ($query) => $query->where('cabang_id', $cabangId)
+        )
+        ->when(
+            $from !== null,
+            fn ($query) => $query->whereDate('tanggal', '>=', $from)
+        )
+        ->when(
+            $to !== null,
+            fn ($query) => $query->whereDate('tanggal', '<=', $to)
+        )
+        ->with(['detail.varian'])
+        ->get()
+        ->flatMap(fn ($trx) => $trx->detail)
+        ->groupBy(fn ($line) => $line->varian?->menu_id)
+        ->filter(fn ($group, $menuId) => $menuId !== null);
 
-        if ($grouped->isEmpty()) {
-            return [];
-        }
-
-        $names = MenuProduk::query()
-            ->whereIn('menu_id', $grouped->keys())
-            ->pluck('nama_menu', 'menu_id');
-
-        return $grouped
-            ->map(function ($group, $menuId) use ($portionCosts, $names) {
-                $qty = (int) $group->sum('qty');
-                $omzet = (float) $group->sum('subtotal');
-                $hpp = $group->sum(fn ($line) => (int) $line->qty * ($portionCosts[$line->varian_id] ?? 0.0));
-
-                return [
-                    'menu_id' => (int) $menuId,
-                    'name' => $names[$menuId] ?? '-',
-                    'qty' => $qty,
-                    'omzet' => $omzet,
-                    'hpp' => (float) $hpp,
-                    'laba' => $omzet - (float) $hpp,
-                ];
-            })
-            ->sortByDesc('qty')
-            ->values()
-            ->all();
+    if ($grouped->isEmpty()) {
+        return [];
     }
+
+    $names = MenuProduk::query()
+        ->whereIn('menu_id', $grouped->keys())
+        ->pluck('nama_menu', 'menu_id');
+
+    return $grouped
+        ->map(function ($group, $menuId) use ($portionCosts, $names) {
+            $qty = (int) $group->sum('qty');
+            $omzet = (float) $group->sum('subtotal');
+
+            $hpp = $group->sum(function ($line) use ($portionCosts) {
+                if (!array_key_exists($line->varian_id, $portionCosts)) {
+                    return 0.0;
+                }
+
+                return (int) $line->qty
+                    * $portionCosts[$line->varian_id];
+            });
+
+            $hppMissingQty = (int) $group
+                ->filter(
+                    fn ($line) => !array_key_exists(
+                        $line->varian_id,
+                        $portionCosts
+                    )
+                )
+                ->sum('qty');
+
+            return [
+                'menu_id' => (int) $menuId,
+                'name' => $names[$menuId] ?? '-',
+                'qty' => $qty,
+                'omzet' => $omzet,
+                'hpp' => (float) $hpp,
+                'hpp_missing_qty' => $hppMissingQty,
+                'laba' => $omzet - (float) $hpp,
+            ];
+        })
+        ->sortByDesc('qty')
+        ->values()
+        ->all();
+}
 
     /**
      * Mutasi stok per bahan (satuan dasar): masuk / keluar / waste.
      *
      * @return array<int, array{bahan_id: int, name: string, satuan: string, masuk: float, keluar: float, waste: float, stok_saat_ini: float}>
      */
-    public function stockMutations(?int $cabangId, ?string $from = null, ?string $to = null): array
-    {
+    public function stockMutations(
+        ?int $cabangId,
+        ?string $from = null,
+        ?string $to = null
+    ): array {
         $aggregated = StockMovement::query()
             ->when(
                 $cabangId !== null,
                 fn ($query) => $query->where('cabang_id', $cabangId),
                 fn ($query) => $query->whereNotNull('cabang_id')
             )
-            ->when($from !== null, fn ($query) => $query->whereDate('tanggal', '>=', $from))
-            ->when($to !== null, fn ($query) => $query->whereDate('tanggal', '<=', $to))
-            ->selectRaw("bahan_id, SUM(CASE WHEN jenis_mutasi = 'penerimaan_cabang' THEN jumlah ELSE 0 END) AS masuk, SUM(CASE WHEN jenis_mutasi = 'penjualan' THEN jumlah ELSE 0 END) AS keluar, SUM(CASE WHEN jenis_mutasi = 'waste' THEN jumlah ELSE 0 END) AS waste")
+            ->when(
+                $from !== null,
+                fn ($query) => $query->whereDate('tanggal', '>=', $from)
+            )
+            ->when(
+                $to !== null,
+                fn ($query) => $query->whereDate('tanggal', '<=', $to)
+            )
+            ->selectRaw("
+                bahan_id,
+                SUM(CASE WHEN jenis_mutasi = 'penerimaan_cabang' THEN jumlah ELSE 0 END) AS masuk,
+                SUM(CASE WHEN jenis_mutasi = 'penjualan' THEN jumlah ELSE 0 END) AS keluar,
+                SUM(CASE WHEN jenis_mutasi = 'waste' THEN jumlah ELSE 0 END) AS waste
+            ")
             ->groupBy('bahan_id')
             ->get()
             ->keyBy('bahan_id');
@@ -228,7 +317,13 @@ class ReportService
 
         $ingredients = BahanBaku::query()
             ->whereIn('bahan_id', $aggregated->keys())
-            ->get(['bahan_id', 'nama_bahan', 'satuan'])
+            ->get([
+                'bahan_id',
+                'nama_bahan',
+                'satuan',
+                'nama_kemasan',
+                'isi_per_kemasan',
+            ])
             ->keyBy('bahan_id');
 
         $currentStocks = StokCabang::query()
@@ -249,6 +344,8 @@ class ReportService
                     'bahan_id' => (int) $bahanId,
                     'name' => $bahan?->nama_bahan ?? '-',
                     'satuan' => $bahan?->satuan ?? '',
+                    'nama_kemasan' => $bahan?->nama_kemasan ?? '',
+                    'isi_per_kemasan' => (float) ($bahan?->isi_per_kemasan ?? 1),
                     'masuk' => (float) ($row->masuk ?? 0),
                     'keluar' => (float) ($row->keluar ?? 0),
                     'waste' => (float) ($row->waste ?? 0),
@@ -259,7 +356,6 @@ class ReportService
             ->values()
             ->all();
     }
-
     /**
      * Perbandingan kinerja finansial seluruh cabang (omzet, HPP, waste, laba, margin).
      *

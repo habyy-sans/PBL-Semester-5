@@ -160,7 +160,6 @@
 
     const orderCost = o =>
     o.items.reduce((s, l) => s + l.qty * l.harga_beli, 0);
-
     
 // ---------- MUAT DATA DARI BACKEND ----------
 

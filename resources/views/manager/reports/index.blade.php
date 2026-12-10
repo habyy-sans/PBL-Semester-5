@@ -7,53 +7,44 @@
 
 @php
     /**
-     * Format angka stok sesuai satuan bahan.
-     * - gram / kg   -> "5 kg 500 gr"
-     * - ml / liter  -> "5 L 200 ml"
-     * - lainnya     -> "200 pcs" (angka + satuan apa adanya)
+     * Format jumlah bahan berdasarkan kemasan.
+     *
+     * Contoh:
+     * 21826 gr, isi 1000 gr/kemasan => 22 Kantong
+     * 400 ml, isi 700 ml/kemasan => 400 ml
+     * 700 ml, isi 700 ml/kemasan => 1 Botol
      */
-    $formatQty = function ($value, ?string $satuan = null): string {
-        $qty = (float) $value;
-        $negatif = $qty < 0;
-        $qty = abs($qty);
-        $unit = strtolower(trim((string) $satuan));
+    $formatQty = function (
+        $value,
+        ?string $satuan = null,
+        ?string $namaKemasan = null,
+        $isiPerKemasan = 1
+    ): string {
+        $qty = abs((float) $value);
+        $unit = trim((string) $satuan);
+        $kemasan = trim((string) $namaKemasan);
+        $size = (float) $isiPerKemasan;
 
-        // Angka biasa: pemisah ribuan titik, desimal koma, nol di belakang koma dibuang.
-        $angka = function (float $n): string {
-            $teks = number_format($n, 2, ',', '.');
-            return rtrim(rtrim($teks, '0'), ',');
+        $angka = function (float $number): string {
+            return number_format($number, 0, ',', '.');
         };
 
-        // Pecah total satuan kecil menjadi "X besar Y kecil".
-        $pecah = function (float $total, string $besar, string $kecil): string {
-            $total = (int) round($total);
-            $b = intdiv($total, 1000);
-            $k = $total % 1000;
-
-            if ($b > 0 && $k > 0) {
-                return number_format($b, 0, ',', '.') . " {$besar} {$k} {$kecil}";
-            }
-
-            if ($b > 0) {
-                return number_format($b, 0, ',', '.') . " {$besar}";
-            }
-
-            return "{$k} {$kecil}";
-        };
-
-        if (in_array($unit, ['g', 'gr', 'gram', 'grm'], true)) {
-            $teks = $pecah($qty, 'kg', 'gr');
-        } elseif (in_array($unit, ['kg', 'kilogram'], true)) {
-            $teks = $pecah($qty * 1000, 'kg', 'gr');
-        } elseif (in_array($unit, ['ml', 'mililiter', 'milliliter'], true)) {
-            $teks = $pecah($qty, 'L', 'ml');
-        } elseif (in_array($unit, ['l', 'lt', 'liter', 'litre'], true)) {
-            $teks = $pecah($qty * 1000, 'L', 'ml');
-        } else {
-            $teks = $angka($qty) . ($unit !== '' ? ' ' . $unit : '');
+        // Jika informasi kemasan tidak tersedia,
+        // tampilkan jumlah menggunakan satuan dasar.
+        if ($size <= 0 || $kemasan === '') {
+            return $angka($qty) . ($unit !== '' ? ' ' . $unit : '');
         }
 
-        return ($negatif ? '-' : '') . $teks;
+        // Jika belum mencapai satu kemasan,
+        // tampilkan jumlah dalam satuan dasar.
+        if ($qty < $size) {
+            return $angka($qty) . ($unit !== '' ? ' ' . $unit : '');
+        }
+
+        // Jumlah kemasan selalu dibulatkan ke atas.
+        $jumlahKemasan = (int) ceil(($qty - 0.0000001) / $size);
+
+        return $angka($jumlahKemasan) . ' ' . $kemasan;
     };
 @endphp
 
@@ -124,6 +115,32 @@
         </form>
     </section>
 
+    <div class="report-section-desc" style="margin: 12px 0;">
+    Catatan: estimasi laba dihitung dari omzet dikurangi HPP bahan terjual
+    dan kerugian waste. Biaya operasional seperti gaji, sewa, listrik,
+    dan biaya layanan belum diperhitungkan.
+    Harga bahan menggunakan harga master yang berlaku saat laporan dibuka.
+    </div>
+
+    @if(($totals['hpp_missing_qty'] ?? 0) > 0)
+        <div class="page-card section-gap"
+            role="alert"
+            style="border-left: 4px solid #d97706; padding: 14px 18px;">
+
+            <strong>Perhatian: HPP belum lengkap</strong>
+
+            <p style="margin: 6px 0 0;">
+                Terdapat
+                {{ number_format($totals['hpp_missing_qty']) }}
+                porsi terjual dari varian yang belum memiliki resep.
+
+                HPP untuk porsi tersebut belum dapat dihitung,
+                sehingga estimasi laba yang ditampilkan belum mencakup
+                seluruh biaya bahan. Lengkapi resep menu sebelum
+                menggunakan angka ini untuk evaluasi.
+            </p>
+        </div>
+    @endif
 
     {{-- KPI SUMMARY --}}
     <section class="report-kpi-row">
@@ -348,20 +365,20 @@
                             </td>
 
                             <td class="text-right">
-                                {{ $formatQty($row['masuk'], $row['satuan'] ?? '') }}
+                                {{ $formatQty($row['masuk'], $row['satuan'] ?? '', $row['nama_kemasan'] ?? '', $row['isi_per_kemasan'] ?? 1) }}
                             </td>
 
                             <td class="text-right">
-                                {{ $formatQty($row['keluar'], $row['satuan'] ?? '') }}
+                                {{ $formatQty($row['keluar'], $row['satuan'] ?? '', $row['nama_kemasan'] ?? '', $row['isi_per_kemasan'] ?? 1) }}
                             </td>
 
                             <td class="text-right report-danger-text">
-                                {{ $formatQty($row['waste'], $row['satuan'] ?? '') }}
+                                {{ $formatQty($row['waste'], $row['satuan'] ?? '', $row['nama_kemasan'] ?? '', $row['isi_per_kemasan'] ?? 1) }}
                             </td>
 
                             <td class="text-right">
                                 <strong>
-                                    {{ $formatQty($row['stok_saat_ini'], $row['satuan'] ?? '') }}
+                                    {{ $formatQty($row['stok_saat_ini'], $row['satuan'] ?? '', $row['nama_kemasan'] ?? '', $row['isi_per_kemasan'] ?? 1) }}
                                 </strong>
                             </td>
                         </tr>
@@ -434,6 +451,13 @@
 
                             <td class="text-right">
                                 {{ number_format($row['qty']) }} porsi
+
+                                @if(($row['hpp_missing_qty'] ?? 0) > 0)
+                                    <div class="report-danger-text" style="font-size:11px;">
+                                        HPP belum tersedia untuk
+                                        {{ number_format($row['hpp_missing_qty']) }} porsi
+                                    </div>
+                                @endif
                             </td>
 
                             <td class="text-right">
