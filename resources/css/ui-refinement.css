@@ -1,6 +1,6 @@
 /* =========================================================
    UI REFINEMENT — perbaikan tampilan (audit)
-   Dimuat PALING AKHIR di app.css supaya menimpa aturan lama.
+   Dimuat di app.css sebelum bahan-baku.css & admin.css.
    Isi: icon, scrollbar auto-hide, jarak halaman, perbaikan per role.
 ========================================================= */
 
@@ -170,11 +170,9 @@ body {
 .main-content.main-content h3,
 .main-content.main-content .dash-card-title,
 .main-content.main-content .summary-title,
-.main-content.main-content .section-title,
 .main-content.main-content .dc-mutation-filter-heading h3,
 .main-content.main-content .dc-mutation-table-heading h3,
-.main-content.main-content .dc-branch-heading h2,
-.main-content.main-content .admin-page-heading h1 {
+.main-content.main-content .dc-branch-heading h2 {
     font-size: var(--fs-card-title);
     font-weight: var(--fw-bold);
 }
@@ -183,8 +181,7 @@ body {
 .main-content.main-content .dc-mutation-filter-heading p,
 .main-content.main-content .dc-mutation-filter-heading small,
 .main-content.main-content .dc-mutation-table-heading p,
-.main-content.main-content .dc-branch-heading p,
-.main-content.main-content .admin-page-heading p {
+.main-content.main-content .dc-branch-heading p {
     font-size: var(--fs-label);
     font-weight: var(--fw-regular);
 }
@@ -241,8 +238,6 @@ body {
 }
 
 .main-content.main-content .btn-sm,
-.main-content.main-content .admin-small-button,
-.main-content.main-content .text-button,
 .main-content.main-content table button {
     font-size: var(--fs-label);
     font-weight: var(--fw-medium);
@@ -250,9 +245,7 @@ body {
 
 /* badge / status */
 .main-content.main-content .status,
-.main-content.main-content .menu-badge,
-.main-content.main-content .dash-kpi-badge,
-.main-content.main-content .pos-badge {
+.main-content.main-content .dash-kpi-badge {
     font-size: var(--fs-badge);
     font-weight: var(--fw-medium);
 }
@@ -402,52 +395,10 @@ body {
    ROLE ADMIN
 ========================================================= */
 
-/* Jarak antar bagian.
-   .page.active (display:block) mengalahkan .admin-panel (display:flex + gap),
-   sehingga gap tidak pernah jalan. Dibuat lebih spesifik di sini. */
 .page.active.admin-panel {
     display: flex;
     flex-direction: column;
-    gap: 13px;
-}
-
-/* Judul halaman sudah ada di header atas, jadi baris ini hanya berisi tombol aksi */
-.admin-page-heading {
-    justify-content: flex-end;
-}
-
-/* Pagination: tombol sama seperti tombol lain di aplikasi */
-.kop-pagination {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-}
-
-.kop-pagination .outline-button,
-.kop-pagination .primary-button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 34px;
-    height: 34px;
-    padding: 0 12px;
-    border-radius: 8px;
-    font-size: var(--fs-label);
-    font-weight: var(--fw-medium);
-    text-decoration: none;
-}
-
-.kop-pagination .outline-button.is-disabled {
-    opacity: 0.45;
-    cursor: not-allowed;
-    pointer-events: none;
-}
-
-.kop-pagination-gap {
-    padding: 0 4px;
-    color: var(--muted);
+    gap: 16px;
 }
 
 /* =========================================================
@@ -515,46 +466,4 @@ body {
 .main-content.main-content .kop-dropdown-list button.is-active {
     background: #f4ece0;
     font-weight: var(--fw-medium);
-}
-
-/* Styling Pagination Admin KopSync */
-.admin-pagination {
-    display: flex;
-    justify-content: center;
-    margin-top: 20px;
-    padding: 10px 0;
-}
-
-.admin-pagination nav div a {
-    display: inline-flex;
-    align-items: center;
-    padding: 6px 14px;
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--pos-brown-dark, #4A2C11) !important;
-    background-color: #ffffff;
-    border: 1px solid var(--pos-border, #e2e8f0);
-    border-radius: 8px;
-    text-decoration: none;
-    transition: all 0.2s ease;
-    cursor: pointer;
-}
-
-.admin-pagination nav div a:hover {
-    background-color: var(--pos-cream-bg, #fefbf3);
-    border-color: var(--pos-brown-dark, #4A2C11);
-}
-
-.admin-pagination nav div span {
-    display: inline-flex;
-    align-items: center;
-    padding: 6px 14px;
-    font-size: 12px;
-    font-weight: 500;
-    color: #94a3b8 !important; 
-    background-color: #f8fafc; 
-    border: 1px solid #e2e8f0;
-    border-radius: 8px;
-    cursor: not-allowed; 
-    opacity: 0.7;
 }

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\EnsureRole;
+use App\Http\Middleware\PreventResponseCaching;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -13,10 +14,10 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        if (env('TRUSTED_PROXIES')) {
-            $proxies = array_map('trim', explode(',', env('TRUSTED_PROXIES')));
-            $middleware->trustProxies(at: $proxies);
-        }
+        $middleware->web(append: [
+            PreventResponseCaching::class,
+        ]);
+        $middleware->trustProxies(at: env('TRUSTED_PROXIES'));
         $middleware->validateCsrfTokens(except: [
             'midtrans/webhook',
             'api/midtrans/webhook',
@@ -26,6 +27,7 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        $exceptions->dontFlash(['identifier', 'password']);
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );

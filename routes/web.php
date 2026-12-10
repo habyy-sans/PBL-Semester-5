@@ -7,17 +7,17 @@ use App\Http\Controllers\Admin\DcController;
 use App\Http\Controllers\Admin\KategoriMenuController;
 use App\Http\Controllers\Admin\MenuProdukController;
 use App\Http\Controllers\Admin\PenggunaController;
+use App\Http\Controllers\Admin\ReportController as AdminReportController;
 use App\Http\Controllers\Admin\ResepMenuController;
+use App\Http\Controllers\Admin\RoleController;
 use App\Http\Controllers\Admin\StokCabangController;
 use App\Http\Controllers\Admin\StokDcController;
-use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\VarianMenuController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\Dc\InventoryController;
 use App\Http\Controllers\Dc\MutationController as DcMutationController;
 use App\Http\Controllers\Dc\OrderController;
 use App\Http\Controllers\Dc\ShipmentController;
-use App\Http\Controllers\Dc\BahanBakuController;
 use App\Http\Controllers\Dc\StokDcController as DcStokDcController;
 use App\Http\Controllers\Ic\MutationController;
 use App\Http\Controllers\Ic\ReceivingController;
@@ -26,17 +26,11 @@ use App\Http\Controllers\Ic\WasteController;
 use App\Http\Controllers\Kasir\PosController;
 use App\Http\Controllers\Kasir\RiwayatController;
 use App\Http\Controllers\Manager\DashboardController;
-use App\Http\Controllers\Manager\RestockController;
 use App\Http\Controllers\Manager\ReportController;
+use App\Http\Controllers\Manager\RestockController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PaymentWebhookController;
 use Illuminate\Support\Facades\Route;
-
-// Data untuk halaman "segera hadir"
-$soon = fn (string $title, string $description) => [
-    'title' => $title,
-    'description' => $description,
-];
 
 /* =========================================================
    LOGIN
@@ -65,9 +59,9 @@ Route::middleware(['auth', 'role:kasir'])->prefix('kasir')->name('kasir.')->grou
 
     Route::get('/pos', [PosController::class, 'index'])->name('pos');
     Route::post('/pos', [PosController::class, 'store']);
-    Route::get('/pos/status/{id}', [PosController::class, 'status'])->name('pos.status');
-    Route::post('/pos/cancel/{id}', [PosController::class, 'cancel'])->name('pos.cancel');
-    Route::post('/pos/simulate/{id}', [PaymentWebhookController::class, 'simulate'])->name('pos.simulate');
+    Route::get('/pos/status/{id}', [PosController::class, 'status'])->whereNumber('id')->name('pos.status');
+    Route::post('/pos/cancel/{id}', [PosController::class, 'cancel'])->whereNumber('id')->name('pos.cancel');
+    Route::post('/pos/simulate/{id}', [PaymentWebhookController::class, 'simulate'])->whereNumber('id')->name('pos.simulate');
 
     Route::get('/history', [RiwayatController::class, 'index'])->name('history');
 
@@ -77,7 +71,6 @@ Route::middleware(['auth', 'role:kasir'])->prefix('kasir')->name('kasir.')->grou
    PAYMENT GATEWAY WEBHOOK (MIDTRANS)
 ========================================================= */
 Route::post('/midtrans/webhook', [PaymentWebhookController::class, 'handle'])->name('midtrans.webhook');
-
 
 /* =========================================================
    KEPALA SHIFT / IC
@@ -89,7 +82,7 @@ Route::middleware(['auth', 'role:ic'])->prefix('ic')->name('ic.')->group(functio
     Route::get('/stock/data', [StockController::class, 'data'])->name('stock.data');
 
     Route::get('/receiving', [ReceivingController::class, 'index'])->name('receiving');
-    Route::post('/receiving/{id}/confirm', [ReceivingController::class, 'confirm'])->name('receiving.confirm');
+    Route::post('/receiving/{id}/confirm', [ReceivingController::class, 'confirm'])->whereNumber('id')->name('receiving.confirm');
 
     Route::get('/waste', [WasteController::class, 'index'])->name('waste');
     Route::get('/waste/items', [WasteController::class, 'items'])->name('waste.items');
@@ -112,25 +105,25 @@ Route::middleware(['auth', 'role:manager'])->prefix('manager')->name('manager.')
 
     Route::post('/alert/{alertId}/evaluate', [
         DashboardController::class,
-        'evaluateWaste'
-    ])->name('alert.evaluate');
+        'evaluateWaste',
+    ])->whereNumber('alertId')->name('alert.evaluate');
 
     Route::view('/restock', 'manager.restock.index')->name('restock');
 
     Route::post('/restock/generate-automatic', [RestockController::class, 'generateAutomatic'])
-    ->name('restock.generate-automatic');
+        ->name('restock.generate-automatic');
 
     Route::get('/restock/draft', [RestockController::class, 'index'])
-    ->name('restock.draft');
+        ->name('restock.draft');
 
     Route::post('/restock/approve', [RestockController::class, 'approve'])
-    ->name('restock.approve');
+        ->name('restock.approve');
 
     Route::post('/restock/draft/update', [RestockController::class, 'updateDraft'])
-    ->name('restock.update-draft');
+        ->name('restock.update-draft');
 
     Route::get('/report', [ReportController::class, 'index'])
-    ->name('report');
+        ->name('report');
 
 });
 
@@ -146,9 +139,10 @@ Route::middleware(['auth', 'role:dc'])->prefix('dc')->name('dc.')->group(functio
 
     Route::get('/shipment', [ShipmentController::class, 'index'])->name('shipment');
     Route::post('/shipment', [ShipmentController::class, 'store'])->name('shipment.store');
-    Route::post('/shipment/{id}/kirim', [ShipmentController::class, 'kirim'])->name('shipment.kirim');
+    Route::post('/shipment/{id}/kirim', [ShipmentController::class, 'kirim'])->whereNumber('id')->name('shipment.kirim');
     Route::post('/shipment/{id}/batalkan', [ShipmentController::class, 'batalkan'])
-    ->name('shipment.batalkan');
+        ->whereNumber('id')
+        ->name('shipment.batalkan');
 
     // Stok Gudang DC dan Kelola Bahan Baku
     Route::get('/stok-dc', [DcStokDcController::class, 'index'])
@@ -179,21 +173,18 @@ Route::middleware(['auth', 'role:dc'])->prefix('dc')->name('dc.')->group(functio
     Route::post('/mutation/reset', [DcMutationController::class, 'resetFilter'])
         ->name('mutation.reset');
 
-    // Backward-compatible redirect jika membuka URL lama /dc/bahan-baku
-    Route::get('/bahan-baku', fn () => redirect()->route('dc.stok-dc.index'))->name('bahan-baku.index');
-
 });
 
 /* =========================================================
    ADMIN SISTEM
 ========================================================= */
 
-Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->group(function () use ($soon) {
+Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->group(function () {
 
     Route::get('/', fn () => redirect()->route('admin.dashboard'))->name('index');
     Route::get('/dashboard', [AdminDashboardController::class, 'index'])->name('dashboard');
 
-    Route::view('/report', 'admin.laporan.index')->name('report');
+    Route::get('/report', [AdminReportController::class, 'index'])->name('report');
 
     Route::resource('pengguna', PenggunaController::class)->except('show');
     Route::patch('/pengguna/{pengguna}/status', [PenggunaController::class, 'updateStatus'])->name('pengguna.status');
@@ -205,40 +196,30 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     Route::resource('kategori-menu', KategoriMenuController::class)->except('show');
     Route::resource('menu-produk', MenuProdukController::class)->except('show');
     Route::resource('varian-menu', VarianMenuController::class)->except('show');
+    Route::get('/resep-menu/varian/{varian}', [ResepMenuController::class, 'builder'])->name('resep-menu.builder');
+    Route::put('/resep-menu/varian/{varian}', [ResepMenuController::class, 'sync'])->name('resep-menu.sync');
+    Route::delete('/resep-menu/varian/{varian}', [ResepMenuController::class, 'clear'])->name('resep-menu.clear');
     Route::resource('resep-menu', ResepMenuController::class)->except('show');
     Route::get('/stok-cabang', [StokCabangController::class, 'index'])->name('stok-cabang.index');
     Route::patch('/stok-cabang/{stokCabang}/minimum', [StokCabangController::class, 'updateMinimum'])->name('stok-cabang.minimum');
     Route::get('/stok-dc', [StokDcController::class, 'index'])->name('stok-dc.index');
     Route::patch('/stok-dc/{stokDc}/minimum', [StokDcController::class, 'updateMinimum'])->name('stok-dc.minimum');
 
-    Route::get('/user', [UserController::class, 'index'])->name('user');
-    Route::get('/user/data', [UserController::class, 'users'])->name('user.data');
-    Route::post('/user', [UserController::class, 'store'])->name('user.store');
-    Route::put('/user/{user}', [UserController::class, 'update'])->name('user.update');
-    Route::patch('/user/{user}/status', [UserController::class, 'updateStatus'])->name('user.status');
+    // Backward-compatible redirect dari rute legacy kelola pengguna.
+    Route::get('/user', fn () => redirect()->route('admin.pengguna.index'))->name('user');
 
-    Route::view('/role', 'admin.roles.index')->name('role');
-
-    Route::view('/product', 'placeholder', $soon(
-        'Produk & Kategori',
-        'Kelola data produk dan kategori.'
-    ))->name('product');
-
-    Route::view('/price', 'placeholder', $soon(
-        'Kelola Harga',
-        'Atur harga produk.'
-    ))->name('price');
+    Route::get('/role', [RoleController::class, 'index'])->name('role');
 
 });
 /* =========================================================
    NOTIFIKASI (hanya DC, Manager, IC)
 ========================================================= */
- 
+
 Route::middleware(['auth', 'role:dc,manager,ic'])->prefix('notifications')->name('notifications.')->group(function () {
- 
+
     Route::get('/', [NotificationController::class, 'index'])->name('index');
     Route::get('/unread-count', [NotificationController::class, 'unreadCount'])->name('unread-count');
     Route::post('/read-all', [NotificationController::class, 'markAllAsRead'])->name('read-all');
     Route::post('/{id}/read', [NotificationController::class, 'markAsRead'])->whereNumber('id')->name('read');
- 
+
 });

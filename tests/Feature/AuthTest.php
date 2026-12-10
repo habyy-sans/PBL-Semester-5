@@ -6,6 +6,7 @@ use App\Models\Cabang;
 use App\Models\Pengguna;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
 class AuthTest extends TestCase
@@ -35,9 +36,29 @@ class AuthTest extends TestCase
         ], $overrides));
     }
 
+    private function assertResponseIsNotCached(TestResponse $response): void
+    {
+        $cacheDirectives = array_map(
+            static fn (string $directive): string => trim($directive),
+            explode(',', strtolower($response->headers->get('Cache-Control', '')))
+        );
+
+        foreach (['private', 'no-store', 'max-age=0', 'must-revalidate'] as $directive) {
+            $this->assertContains($directive, $cacheDirectives);
+        }
+
+        $response
+            ->assertHeader('Pragma', 'no-cache')
+            ->assertHeader('Expires', '0');
+    }
+
     public function test_login_page_is_visible_to_guests(): void
     {
-        $this->get(route('login'))->assertOk();
+        $response = $this->get(route('login'));
+
+        $response->assertOk()
+            ->assertSee('name="turbo-cache-control" content="no-cache"', false);
+        $this->assertResponseIsNotCached($response);
     }
 
     public function test_user_can_login_with_username_and_is_redirected_to_role_home(): void
@@ -75,6 +96,22 @@ class AuthTest extends TestCase
         $response->assertRedirect(route('login'));
         $response->assertSessionHasErrors('identifier');
         $this->assertGuest();
+
+        $this->get(route('login'))
+            ->assertOk()
+            ->assertDontSee('value="andi.kasir1"', false)
+            ->assertDontSee('value="salah"', false);
+    }
+
+    public function test_authenticated_pages_are_not_cached(): void
+    {
+        $user = $this->makeUser();
+
+        $response = $this->actingAs($user)->get(route('kasir.pos'));
+
+        $response->assertOk()
+            ->assertSee('name="turbo-cache-control" content="no-cache"', false);
+        $this->assertResponseIsNotCached($response);
     }
 
     public function test_inactive_user_cannot_login(): void
@@ -108,10 +145,13 @@ class AuthTest extends TestCase
     {
         $this->makeUser();
 
-        $this->actingAs(Pengguna::query()->first())
-            ->post(route('logout'))
-            ->assertRedirect(route('login'));
+        $response = $this->actingAs(Pengguna::query()->first())
+            ->post(route('logout'));
+
+        $response->assertRedirect(route('login'));
+        $this->assertResponseIsNotCached($response);
 
         $this->assertGuest();
+        $this->get(route('kasir.pos'))->assertRedirect(route('login'));
     }
 }

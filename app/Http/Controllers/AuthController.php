@@ -46,9 +46,13 @@ class AuthController extends Controller
             ]);
         }
 
+        $lowerIdentifier = Str::lower($identifier);
+
         $user = Pengguna::query()
-            ->where('email', $identifier)
-            ->orWhere('username', $identifier)
+            ->where(function ($query) use ($lowerIdentifier): void {
+                $query->whereRaw('LOWER(email) = ?', [$lowerIdentifier])
+                    ->orWhereRaw('LOWER(username) = ?', [$lowerIdentifier]);
+            })
             ->first();
 
         if (! $user || ! Hash::check($credentials['password'], $user->password_hash)) {

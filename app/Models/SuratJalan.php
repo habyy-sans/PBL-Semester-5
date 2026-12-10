@@ -16,7 +16,6 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
     'status',
     'catatan',
 ])]
-
 class SuratJalan extends Model
 {
     protected $table = 'surat_jalan';
@@ -60,10 +59,10 @@ class SuratJalan extends Model
 
     /**
      * Status computed untuk badge view:
-     * - diterima  : baris konfirmasi_penerimaan sudah ada
-     * - disiapkan : status DB 'disiapkan' (barang sedang disiapkan di DC)
-     * - menunggu  : status DB 'dikirim' (barang sampai, menunggu pengecekan IC)
-     * - dikirim   : status fallback
+     * - diterima   : baris konfirmasi_penerimaan sudah ada atau status DB 'selesai'
+     * - disiapkan  : status DB 'disiapkan' (barang sedang disiapkan di DC)
+     * - menunggu   : status DB 'dikirim' (barang sampai, menunggu pengecekan IC)
+     * - dibatalkan : status DB 'dibatalkan'
      */
     public function getComputedStatusAttribute(): string
     {

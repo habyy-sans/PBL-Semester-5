@@ -8,7 +8,7 @@
     flex-direction: column;
     gap: 22px;
     width: 100%;
-    max-width: 1560px;
+    max-width: none;
     margin: 0 auto;
 }
 
@@ -155,7 +155,7 @@
     border: 1.5px solid var(--pos-border);
     border-radius: 22px;
     padding: 22px;
-    display: flex;
+    display: auto;
     flex-direction: column;
     gap: 16px;
 }
@@ -734,7 +734,7 @@
 }
 
 
-/* PAGINATION */
+/* PAGINATION  ← DIUBAH */
 
 .report-table-footer {
     display: flex;
@@ -756,6 +756,7 @@
     align-items: center;
 }
 
+/* Versi mobile bawaan Laravel (Previous / Next) disembunyikan */
 .report-table-footer nav > div:first-child {
     display: none;
 }
@@ -766,6 +767,22 @@
     gap: 4px;
 }
 
+/* Teks bawaan "Showing 1 to 10 of 15 results" disembunyikan,
+   karena sudah ada teks "Menampilkan ..." di sebelah kiri */
+.report-table-footer nav > div:last-child > div:first-child {
+    display: none;
+}
+
+/* Pembungkus deretan tombol: hilangkan shadow bawaan */
+.report-table-footer nav > div:last-child > div:last-child > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    box-shadow: none;
+    border-radius: 0;
+}
+
+/* Tombol halaman (lapis luar) */
 .report-table-footer nav a,
 .report-table-footer nav span[aria-current],
 .report-table-footer nav span[aria-disabled] {
@@ -774,13 +791,39 @@
     justify-content: center;
     min-width: 29px;
     min-height: 29px;
+    margin: 0;
     padding: 5px 9px;
     color: var(--pos-muted);
     background: #ffffff;
     border: 1px solid var(--pos-border);
     border-radius: 8px;
     font-size: 12px;
+    line-height: 1;
     text-decoration: none;
+}
+
+/* Lapis dalam pada angka aktif & tombol nonaktif:
+   hapus kotak/border bawaan Laravel supaya tidak ada "kotak di dalam kotak" */
+.report-table-footer nav span[aria-current] > span,
+.report-table-footer nav span[aria-disabled] > span {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0;
+    padding: 0;
+    color: inherit;
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    font: inherit;
+    line-height: 1;
+}
+
+/* Ikon panah prev/next dibuat lebih kecil agar proporsional */
+.report-table-footer nav svg {
+    width: 14px;
+    height: 14px;
 }
 
 .report-table-footer nav a:hover {

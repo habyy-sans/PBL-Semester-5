@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Storage;
 
 #[Fillable(['kategori_menu_id', 'nama_menu', 'harga_jual', 'gambar'])]
 class MenuProduk extends Model
@@ -24,6 +25,26 @@ class MenuProduk extends Model
         return [
             'harga_jual' => 'decimal:2',
         ];
+    }
+
+    /**
+     * URL publik gambar menu, atau null kalau belum ada gambar.
+     */
+    public function getGambarUrlAttribute(): ?string
+    {
+        if (! $this->gambar) {
+            return null;
+        }
+
+        $disk = config('filesystems.menu_image_disk');
+
+        // Disk lokal: pakai asset() supaya mengikuti host yang sedang dipakai.
+        if ($disk === 'public') {
+            return asset('storage/'.ltrim($this->gambar, '/'));
+        }
+
+        // Disk cloud (Supabase Storage): URL publik dari bucket.
+        return Storage::disk($disk)->url($this->gambar);
     }
 
     public function kategori(): BelongsTo

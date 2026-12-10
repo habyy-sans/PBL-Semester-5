@@ -3,8 +3,8 @@
 namespace App\Http\Controllers\Manager;
 
 use App\Http\Controllers\Controller;
-use App\Models\Cabang;
 use App\Models\DraftInstruksi;
+use App\Models\KonfirmasiPenerimaan;
 use App\Models\NotifikasiAlert;
 use App\Models\StockMovement;
 use App\Models\StokCabang;
@@ -25,16 +25,14 @@ class DashboardController extends Controller
     ) {}
 
     /**
-     * Dashboard Manager — window.KOPSYNC diisi dari database dengan bentuk
-     * yang sama persis seperti data demo lama supaya dashboard.js tidak berubah.
+     * Dashboard Manager — window.KOPSYNC diisi dari database untuk dashboard.js.
      */
     public function index(Request $request): View
     {
         $user = $request->user();
         $cabangId = (int) $user->cabang_id;
-        $cabang = Cabang::query()->find($cabangId);
 
-        $namaCabang = $cabang->nama_cabang ?? 'Cabang';
+        $namaCabang = $user->cabang?->nama_cabang ?? 'Cabang';
         $parts = explode(' · ', $namaCabang);
 
         return view('manager.dashboard.index', [
@@ -74,11 +72,11 @@ class DashboardController extends Controller
                 ->value('kelompok_id')
             : null;
 
-        $pendingDraft = DraftInstruksi::query()
+        $pendingDraftStats = DraftInstruksi::query()
             ->where('cabang_id', $cabangId)
             ->whereIn('status', ['menunggu_persetujuan', 'menunggu'])
-            ->orderByDesc('draft_id')
-            ->get();
+            ->selectRaw('COUNT(*) AS total, MAX(draft_id) AS latest_id')
+            ->first();
 
         $wasteAlerts = NotifikasiAlert::query()
             ->where('cabang_id', $cabangId)
@@ -102,13 +100,36 @@ class DashboardController extends Controller
         return view('manager.alert.index', [
             'items' => $this->catalog->items($cabangId),
             'mutations' => $this->mutations($cabangId),
-            'draftNo' => $pendingDraft->first()
-                ? sprintf('#RS-%04d', $pendingDraft->first()->draft_id)
+            'draftNo' => $pendingDraftStats?->latest_id !== null
+                ? sprintf('#RS-%04d', (int) $pendingDraftStats->latest_id)
                 : null,
-            'draftCount' => $pendingDraft->count(),
+            'draftCount' => (int) ($pendingDraftStats?->total ?? 0),
             'wasteAlerts' => $wasteAlerts,
             'focusStockKey' => $focusStockKey,
             'focusWasteGroup' => $focusWasteGroup,
+        ]);
+    }
+
+    /**
+     * Riwayat distribusi untuk Manager cabang.
+     */
+    public function distribution(Request $request): View
+    {
+        $cabangId = (int) $request->user()->cabang_id;
+
+        $shipments = SuratJalan::query()
+            ->where('cabang_id', $cabangId)
+            ->with([
+                'cabang',
+                'dc',
+                'detail.bahan',
+                'konfirmasi',
+            ])
+            ->orderByDesc('surat_jalan_id')
+            ->paginate(15);
+
+        return view('manager.distribution.index', [
+            'shipments' => $shipments,
         ]);
     }
 
@@ -172,11 +193,12 @@ class DashboardController extends Controller
                 },
                 'reason' => $trx->alasan_batal,
                 'items' => $trx->detail
-                    ->filter(fn ($line) => $line->varian !== null)
-                    ->map(fn ($line) => [
-                        'menu' => (string) $line->varian->menu_id,
-                        'qty' => (int) $line->qty,
-                    ])->values()->all(),
+                ->filter(fn ($line) => $line->varian !== null)
+                ->map(fn ($line) => [
+                    'menu' => (string) $line->varian->menu_id,
+                    'qty' => (int) $line->qty,
+                    'subtotal' => (float) $line->subtotal,
+                ])->values()->all(),
             ])
             ->values()
             ->all();
@@ -184,7 +206,6 @@ class DashboardController extends Controller
 
     /**
      * Riwayat mutasi stok cabang untuk JS dashboard & halaman alert.
-     * Format sama dengan demo lama: type masuk/keluar/waste, lines bersign.
      *
      * @return array<int, array<string, mixed>>
      */
@@ -196,8 +217,7 @@ class DashboardController extends Controller
             ->limit(500)
             ->get();
 
-        // Satu laporan waste (beberapa bahan dalam satu pengajuan) = satu entri,
-        // sama seperti data demo lama.
+        // Satu laporan waste (beberapa bahan dalam satu pengajuan) = satu entri.
         return $rows
             ->groupBy(fn ($movement) => $movement->jenis_mutasi === 'waste'
                 ? 'waste-'.($movement->kelompok_id
@@ -235,30 +255,6 @@ class DashboardController extends Controller
     }
 
     /**
-     * Catatan per bahan dibaca kembali dari konfirmasi_penerimaan.kondisi
-     *
-     * @return array<string, string>
-     */
-    private function notesFromKondisi(?string $kondisi): array
-    {
-        if ($kondisi === null || ! preg_match('/^(?:selisih|baik): (.+)$/su', $kondisi, $m)) {
-            return [];
-        }
-
-        $notes = [];
-
-        foreach (explode('; ', $m[1]) as $part) {
-            $pair = explode(': ', $part, 2);
-
-            if (count($pair) === 2) {
-                $notes[trim($pair[0])] = trim($pair[1]);
-            }
-        }
-
-        return $notes;
-    }
-
-    /**
      * Surat jalan (pengiriman DC) untuk JS dashboard.
      *
      * @return array<int, array<string, mixed>>
@@ -272,7 +268,7 @@ class DashboardController extends Controller
             ->limit(100)
             ->get()
             ->map(function ($sj) {
-                $notes = $this->notesFromKondisi($sj->konfirmasi?->kondisi);
+                $notes = KonfirmasiPenerimaan::parseItemNotes($sj->konfirmasi?->kondisi);
                 $draftId = $sj->detail->first()?->detailDraft?->draft_id;
 
                 return [

@@ -70,10 +70,10 @@
             <table class="table-fixed alert-table">
                 <colgroup>
                     <col style="width: 9%">
-                    <col style="width: 24%">
-                    <col style="width: 31%">
-                    <col style="width: 23%">
-                    <col style="width: 12%">
+                    <col style="width: 22%">
+                    <col style="width: 28%">
+                    <col style="width: 20%">
+                    <col style="width: 11%">
                     <col style="width: 10%">
                 </colgroup>
                 <thead>
@@ -153,20 +153,32 @@
         i.minimum_order_qty || 1
     );
 
-    const wasteDone = {};                // { idMutasi: true } = sudah dievaluasi
-
     // waktu alert restock = waktu mutasi terakhir (stok terakhir berubah)
     const latestMut = [...MUT].sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time))[0];
     const lastMut = latestMut ?? { date: new Date().toISOString().slice(0, 10), time: '00:00' };
 
     // ---------- HELPER ----------
-    // 3430 ml (isi 700) => "4 Botol 630 ml"
+    // Format jumlah stok berdasarkan kemasan.
+    // Jika kurang dari satu kemasan, gunakan satuan dasar.
+    // Jika sudah mencapai satu kemasan, bulatkan ke atas.
     const fmtStock = (key, amount) => {
         const i = ITEMS[key];
-        if (i.size === 1) return `${amount.toLocaleString('id-ID')} ${i.pack}`;
-        const p = Math.floor(amount / i.size);
-        const r = amount % i.size;
-        return `${p} ${i.pack}` + (r ? ` ${r.toLocaleString('id-ID')} ${i.unit}` : '');
+        const qty = Math.abs(Number(amount) || 0);
+        const size = Number(i.size) || 1;
+        const pack = i.pack || i.unit;
+        const unit = i.unit || '';
+
+        if (qty <= 0) {
+                return `0 ${pack}`;
+        }
+
+        if (qty < size) {
+                return `${qty.toLocaleString('id-ID')} ${unit}`;
+        }
+
+        const packs = Math.ceil((qty - 0.0000001) / size);
+
+        return `${packs.toLocaleString('id-ID')} ${pack}`;
     };
 
     const lineValue = l => (Math.abs(l.amount) / ITEMS[l.item].size) * ITEMS[l.item].price;
@@ -176,7 +188,8 @@
     const wasteReason = m => m.ref.replace('Waste · ', '').split(' · ')[0];
 
     const wasteLines = m => m.lines.map(l =>
-        `${ITEMS[l.item].name} ${Math.abs(l.amount).toLocaleString('id-ID')} ${ITEMS[l.item].unit}`).join(', ');
+        `${ITEMS[l.item].name} ${fmtStock(l.item, Math.abs(l.amount))}`
+    ).join(', ');
 
     // ---------- BANGUN DAFTAR ALERT ----------
     function buildAlerts() {
@@ -272,7 +285,7 @@
     const closeModal = () => $('modalRoot').innerHTML = '';
 
     function flash(msg) {
-        $('flashRoot').innerHTML = `<div class="flash-success">${msg}</div>`;
+        $('flashRoot').innerHTML = `<div class="flash-success">${esc(msg)}</div>`;
         setTimeout(() => $('flashRoot').innerHTML = '', 4000);
         window.scrollTo({ top: 0, behavior: 'smooth' });
     }
@@ -285,23 +298,23 @@
 
         openModal(`
             <div class="modal-box wide">
-                <h4>${i.stock <= 0 ? 'Stok Habis' : 'Stok Menipis'} · ${i.name}</h4>
+                <h4>${i.stock <= 0 ? 'Stok Habis' : 'Stok Menipis'} · ${esc(i.name)}</h4>
                 <p>Sistem mendeteksi stok mencapai atau di bawah batas minimum.</p>
 
                 <div class="summary-box">
                     <div class="summary-line"><span>Stok saat ini</span><span>${fmtStock(key, i.stock)}</span></div>
                     <div class="summary-line"><span>Batas minimum</span><span>${fmtStock(key, i.min)}</span></div>
-                    <div class="summary-line bad"><span>Kekurangan (min − stok)</span><span>${need.toLocaleString('id-ID')} ${i.unit}</span></div>
+                    <div class="summary-line bad"><span>Kekurangan (min − stok)</span><span>${need.toLocaleString('id-ID')} ${esc(i.unit)}</span></div>
                 </div>
 
                 <div class="summary-box">
-                    <div class="summary-title">DRAFT INSTRUKSI PENGIRIMAN ${DRAFT_NO}</div>
-                    <div class="summary-line"><span>Saran jumlah kirim</span><span>${qty} ${i.pack}</span></div>
-                    <div class="summary-line"><span>Harga per ${i.pack}</span><span>${rp(i.price)}</span></div>
+                    <div class="summary-title">DRAFT INSTRUKSI PENGIRIMAN ${esc(DRAFT_NO)}</div>
+                    <div class="summary-line"><span>Saran jumlah kirim</span><span>${qty} ${esc(i.pack)}</span></div>
+                    <div class="summary-line"><span>Harga per ${esc(i.pack)}</span><span>${rp(i.price)}</span></div>
                     <div class="summary-line"><span><b>Estimasi biaya</b></span><span><b>${rp(qty * i.price)}</b></span></div>
                 </div>
 
-                <div class="info-note">Item ini termasuk dalam draft ${DRAFT_NO} (${LOW.length} item). Jumlah dapat disesuaikan dan draft disetujui di halaman Restock.</div>
+                <div class="info-note">Item ini termasuk dalam draft ${esc(DRAFT_NO)} (${LOW.length} item). Jumlah dapat disesuaikan dan draft disetujui di halaman Restock.</div>
 
                 <div class="modal-actions">
                     <button type="button" class="outline-button" data-close>Tutup</button>
@@ -320,14 +333,13 @@
 
         const lines = m.lines.map(l => `
             <div class="summary-line">
-                <span>${ITEMS[l.item].name}</span>
-                <span>${Math.abs(l.amount).toLocaleString('id-ID')} ${ITEMS[l.item].unit} · ${rp(lineValue(l))}</span>
+                <span>${esc(ITEMS[l.item].name)}</span>
+                <span>${fmtStock(l.item, Math.abs(l.amount))} · ${rp(lineValue(l))}</span>
             </div>`).join('');
-
         openModal(`
             <div class="modal-box wide">
-                <h4>Waste · ${wasteReason(m)}</h4>
-                <p>${fmtDateTime(m.date, m.time)} · dicatat oleh Kepala Shift</p>
+                <h4>Waste · ${esc(wasteReason(m))}</h4>
+                <p>${esc(fmtDateTime(m.date, m.time))} · dicatat oleh Kepala Shift</p>
 
                 <div class="summary-box">
                     <div class="summary-title">BARANG TERBUANG</div>

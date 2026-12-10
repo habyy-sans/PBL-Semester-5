@@ -149,9 +149,9 @@
 @endsection
 
 
-@push('scripts')
-<script>
-    function dcStockPage() {
+@push('alpine-scripts')
+<script data-turbo-eval-before>
+    window.dcStockPage = function () {
 
         return {
 
@@ -186,7 +186,7 @@
                     return 'habis';
                 }
 
-                if (row.stock <= row.min) {
+                if (row.stock < row.min) {
                     return 'menipis';
                 }
 

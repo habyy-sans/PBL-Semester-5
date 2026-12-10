@@ -140,10 +140,10 @@
 
 @endsection
 
-@push('scripts')
-<script>
+@push('alpine-scripts')
+<script data-turbo-eval-before>
     // DATA dari database (via MutationController).
-    function mutationPage() {
+    window.mutationPage = function () {
 
         const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 

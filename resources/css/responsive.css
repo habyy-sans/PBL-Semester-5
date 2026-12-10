@@ -1,0 +1,81 @@
+/* =========================================================
+   RESPONSIVE LAYER
+   Dimuat PALING AKHIR di app.css supaya bisa menyempurnakan
+   style sebelumnya tanpa mengubah file lain.
+   Kalau ada yang bermasalah, cukup hapus import-nya di app.css.
+========================================================= */
+
+/* 1. Teks tidak membesar sendiri saat HP diputar */
+html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+}
+
+/* 2. Hormati pengguna yang mematikan animasi */
+@media (prefers-reduced-motion: reduce) {
+    html {
+        scroll-behavior: auto;
+    }
+}
+
+/* 3. Tinggi layar HP: 100vh lebih tinggi dari area terlihat
+      (tertutup address bar). 100dvh mengikuti tinggi yang terlihat. */
+.sidebar {
+    height: 100vh;
+    height: 100dvh;
+}
+
+.main-content {
+    min-height: 100vh;
+    min-height: 100dvh;
+}
+
+/* 4. Jarak tepi halaman mengikuti lebar layar (fluid) */
+.page-container {
+    padding-inline: clamp(14px, 2.4vw, 26px);
+}
+
+/* 5. Perangkat sentuh (HP/tablet) */
+@media (pointer: coarse) {
+
+    /* Font input minimal 16px: mencegah Safari iOS zoom otomatis */
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+    select,
+    textarea {
+        font-size: 16px !important;
+    }
+
+    /* Area sentuh tombol minimal 44px */
+    .admin-btn-primary,
+    .admin-btn-outline,
+    .admin-btn-danger,
+    .admin-btn-ghost,
+    .report-apply-btn,
+    .report-export-btn,
+    .menu-item {
+        min-height: 44px;
+    }
+}
+
+/* 6. FIX ZOOM "NYANGKUT" (dashboard + chart)
+      Anak grid/flex secara bawaan tidak boleh lebih kecil dari isinya
+      (min-width: auto). Canvas Chart.js yang sudah melebar saat zoom out
+      jadi menahan kolom. min-width: 0 membolehkan kolom menyusut,
+      sehingga Chart.js menerima sinyal resize dan menggambar ulang. */
+.dash-kpi-row > *,
+.dash-middle-row > *,
+.dash-bottom-row > *,
+.report-kpi-row > *,
+.dc-mutation-summary > * {
+    min-width: 0;
+}
+
+.dash-card {
+    min-width: 0;
+}
+
+.dash-chart-container,
+.dash-radar-container {
+    min-width: 0;
+    overflow: hidden;
+}

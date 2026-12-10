@@ -10,7 +10,6 @@ use App\Models\StokCabang;
 use App\Models\TransaksiPenjualan;
 use App\Services\CatalogService;
 use App\Services\MidtransService;
-use App\Services\NotificationService;
 use App\Services\OrderSettlementService;
 use Exception;
 use Illuminate\Http\JsonResponse;
@@ -23,7 +22,6 @@ class PosController extends Controller
 {
     public function __construct(
         private readonly CatalogService $catalog,
-        private readonly NotificationService $notifications,
         private readonly MidtransService $midtrans,
         private readonly OrderSettlementService $settlement,
     ) {}
@@ -36,22 +34,13 @@ class PosController extends Controller
         $user = $request->user();
         $cabangId = $user->cabang_id;
 
-        $todayOrdersCount = TransaksiPenjualan::query()
-            ->where('cabang_id', $cabangId)
-            ->whereDate('tanggal', today())
-            ->where('status', '!=', 'batal')
-            ->count();
-
         $nextTrxId = (TransaksiPenjualan::query()->max('transaksi_id') ?? 0) + 1;
         $activeTrxNo = sprintf('#TRX-%04d', $nextTrxId);
 
         return view('kasir.pos.index', [
             'items' => (object) $this->catalog->items($cabangId),
             'menus' => (object) $this->catalog->menus(),
-            'todayOrdersCount' => $todayOrdersCount,
             'activeTrxNo' => $activeTrxNo,
-            'branchName' => $user->cabang?->nama_cabang ?? 'KopSync Gerai',
-            'isMidtransConfigured' => $this->midtrans->isConfigured(),
         ]);
     }
 
@@ -80,8 +69,14 @@ class PosController extends Controller
                 'errors' => $e->errors(),
             ], 422);
         } catch (Exception $e) {
+            Log::error('POS transaction error', [
+                'cabang_id' => $user?->cabang_id,
+                'user_id' => $user?->user_id,
+                'exception' => $e,
+            ]);
+
             return response()->json([
-                'message' => 'Terjadi kesalahan saat memproses transaksi: ' . $e->getMessage(),
+                'message' => 'Terjadi kesalahan internal saat memproses transaksi.',
             ], 500);
         }
     }
@@ -112,8 +107,24 @@ class PosController extends Controller
                     $cuts = $settleResult['cuts'] ?? [];
                     $transaksi->refresh();
                 } elseif (in_array($status, ['cancel', 'deny', 'expire'], true)) {
-                    $transaksi->update(['status' => 'batal']);
-                    $transaksi->pembayaran?->update(['status' => 'batal']);
+                    DB::transaction(function () use ($transaksi, $status): void {
+                        $lockedTx = TransaksiPenjualan::query()
+                            ->with('pembayaran')
+                            ->lockForUpdate()
+                            ->find($transaksi->transaksi_id);
+
+                        if (! $lockedTx || $lockedTx->status !== 'menunggu_pembayaran') {
+                            return;
+                        }
+
+                        $lockedTx->update([
+                            'status' => 'batal',
+                            'alasan_batal' => 'Midtrans: status '.$status,
+                        ]);
+                        $lockedTx->pembayaran?->update(['status' => 'batal']);
+                    });
+
+                    $transaksi->refresh();
                 }
             }
         }
@@ -132,23 +143,33 @@ class PosController extends Controller
      */
     public function cancel(Request $request, int $id): JsonResponse
     {
-        $transaksi = TransaksiPenjualan::query()
-            ->where('cabang_id', $request->user()->cabang_id)
-            ->findOrFail($id);
+        return DB::transaction(function () use ($request, $id): JsonResponse {
+            $transaksi = TransaksiPenjualan::query()
+                ->with('pembayaran')
+                ->where('cabang_id', $request->user()->cabang_id)
+                ->lockForUpdate()
+                ->findOrFail($id);
 
-        if ($transaksi->status === 'menunggu_pembayaran') {
-            $transaksi->update([
-                'status' => 'batal',
-                'alasan_batal' => 'Dibatalkan oleh kasir di kasir POS',
+            if ($transaksi->status === 'berhasil') {
+                return response()->json([
+                    'message' => 'Transaksi sudah berhasil dan tidak dapat dibatalkan.',
+                ], 422);
+            }
+
+            if ($transaksi->status === 'menunggu_pembayaran') {
+                $transaksi->update([
+                    'status' => 'batal',
+                    'alasan_batal' => 'Dibatalkan oleh kasir di kasir POS',
+                ]);
+
+                $transaksi->pembayaran?->update(['status' => 'batal']);
+            }
+
+            return response()->json([
+                'status' => $transaksi->status,
+                'no' => $transaksi->no_transaksi,
             ]);
-
-            $transaksi->pembayaran?->update(['status' => 'batal']);
-        }
-
-        return response()->json([
-            'status' => 'batal',
-            'no' => $transaksi->no_transaksi,
-        ]);
+        });
     }
 
     private function processPayment(array $data, $user): JsonResponse
@@ -304,31 +325,5 @@ class PosController extends Controller
                 'cuts' => $settleResult['cuts'],
             ]);
         });
-    }
-
-    /**
-     * @param  array<int, array<string, int>>  $items
-     * @return array<int, int>
-     */
-    private function neededBahanIds(array $items): array
-    {
-        $ids = [];
-
-        foreach ($items as $line) {
-            $varian = MenuProduk::query()
-                ->whereKey($line['menu'])
-                ->with('varian.resep')
-                ->first()
-                ?->varian
-                ->first();
-
-            if ($varian !== null) {
-                foreach ($varian->resep as $resep) {
-                    $ids[$resep->bahan_id] = true;
-                }
-            }
-        }
-
-        return array_keys($ids);
     }
 }

@@ -38,14 +38,14 @@ class MutationController extends Controller
                 'pembatalan_pengiriman_dc',
             ]);
 
-        if (!empty($filters['jenis_mutasi'])) {
+        if (! empty($filters['jenis_mutasi'])) {
             $query->where(
                 'jenis_mutasi',
                 $filters['jenis_mutasi']
             );
         }
 
-        if (!empty($filters['tanggal_mulai'])) {
+        if (! empty($filters['tanggal_mulai'])) {
             $query->whereDate(
                 'tanggal',
                 '>=',
@@ -53,7 +53,7 @@ class MutationController extends Controller
             );
         }
 
-        if (!empty($filters['tanggal_akhir'])) {
+        if (! empty($filters['tanggal_akhir'])) {
             $query->whereDate(
                 'tanggal',
                 '<=',
@@ -61,33 +61,29 @@ class MutationController extends Controller
             );
         }
 
-        if (!empty($filters['keyword'])) {
-            $keyword = $filters['keyword'];
+        if (! empty($filters['keyword'])) {
+            $escaped = str_replace(
+                ['!', '%', '_'],
+                ['!!', '!%', '!_'],
+                mb_strtolower((string) $filters['keyword'])
+            );
 
-            $query->whereHas('bahan', function ($q) use ($keyword) {
-                $q->where(
-                    'nama_bahan',
-                    'ilike',
-                    "%{$keyword}%"
-                );
+            $query->whereHas('bahan', function ($q) use ($escaped): void {
+                $q->whereRaw("LOWER(nama_bahan) LIKE ? ESCAPE '!'", ["%{$escaped}%"]);
             });
         }
 
         // Statistik dihitung dari data yang sesuai filter.
+        $countsByType = (clone $query)
+            ->selectRaw('jenis_mutasi, COUNT(*) AS total')
+            ->groupBy('jenis_mutasi')
+            ->pluck('total', 'jenis_mutasi');
+
         $summary = [
-            'total' => (clone $query)->count(),
-
-            'penerimaan' => (clone $query)
-                ->where('jenis_mutasi', 'penerimaan_dc')
-                ->count(),
-
-            'pengiriman' => (clone $query)
-                ->where('jenis_mutasi', 'pengiriman_dc')
-                ->count(),
-
-            'pembatalan' => (clone $query)
-                ->where('jenis_mutasi', 'pembatalan_pengiriman_dc')
-                ->count(),
+            'total' => (int) $countsByType->sum(),
+            'penerimaan' => (int) ($countsByType['penerimaan_dc'] ?? 0),
+            'pengiriman' => (int) ($countsByType['pengiriman_dc'] ?? 0),
+            'pembatalan' => (int) ($countsByType['pembatalan_pengiriman_dc'] ?? 0),
         ];
 
         $mutations = $query

@@ -1,7 +1,7 @@
 <?php
 
 namespace App\Http\Controllers\Ic;
-use App\Services\NotificationService;
+
 use App\Http\Controllers\Controller;
 use App\Models\BahanBaku;
 use App\Models\DetailDraftInstruksi;
@@ -11,6 +11,7 @@ use App\Models\KonfirmasiPenerimaan;
 use App\Models\StockMovement;
 use App\Models\StokCabang;
 use App\Models\SuratJalan;
+use App\Services\NotificationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -21,6 +22,7 @@ class ReceivingController extends Controller
     public function __construct(
         private readonly NotificationService $notifications,
     ) {}
+
     public function index(Request $request): View
     {
         $user = $request->user();
@@ -61,7 +63,7 @@ class ReceivingController extends Controller
         $data = $request->validate([
             'items' => ['required', 'array', 'min:1'],
             'items.*.bahan_id' => ['required', 'integer', 'exists:bahan_baku,bahan_id'],
-            'items.*.qty_diterima' => ['required', 'integer', 'min:0'],
+            'items.*.qty_diterima' => ['required', 'numeric', 'min:0'],
             'items.*.catatan' => ['nullable', 'string', 'max:255'],
             'kondisi' => ['nullable', 'string', 'max:50'],
         ]);
@@ -116,15 +118,15 @@ class ReceivingController extends Controller
                 $detail = $detailMap->get($item['bahan_id']);
                 abort_if($detail === null, 422, 'Bahan tidak ada di surat jalan.');
 
-                $qtyDiterima = (int) $item['qty_diterima'];
+                $qtyDiterima = (float) $item['qty_diterima'];
 
                 abort_if(
-                    (float) $qtyDiterima > (float) $detail->qty_dikirim,
+                    $qtyDiterima > (float) $detail->qty_dikirim + 0.0001,
                     422,
                     'Jumlah diterima melebihi jumlah dikirim.'
                 );
 
-                if ((float) $qtyDiterima !== (float) $detail->qty_dikirim) {
+                if (abs($qtyDiterima - (float) $detail->qty_dikirim) > 0.0001) {
                     $hasDiff = true;
                 }
 
@@ -132,8 +134,7 @@ class ReceivingController extends Controller
                 $detail->save();
 
                 $bahan = $bahanMap->get($item['bahan_id']);
-                $isi = (float) ($bahan?->isi_per_kemasan ?? 1);
-                $qtyBase = $qtyDiterima * $isi;
+                $qtyBase = $qtyDiterima;
 
                 if ($qtyBase > 0) {
                     $stok = $stokMap->get($item['bahan_id']);
@@ -159,14 +160,14 @@ class ReceivingController extends Controller
                         'jumlah' => $qtyBase,
                         'referensi_id' => $sj->surat_jalan_id,
                         'tanggal' => now(),
-                        'keterangan' => 'Penerimaan ' . sprintf('#SJ-%03d', $sj->surat_jalan_id),
+                        'keterangan' => 'Penerimaan '.sprintf('#SJ-%03d', $sj->surat_jalan_id),
                         'kelompok_id' => null,
                     ]);
                 }
 
                 if (! empty($item['catatan'])) {
                     $cleanCatatan = str_replace([';', ':'], [',', '-'], trim($item['catatan']));
-                    $notes[] = $bahan?->nama_bahan . ': ' . $cleanCatatan;
+                    $notes[] = $bahan?->nama_bahan.': '.$cleanCatatan;
                 }
             }
 
@@ -174,17 +175,18 @@ class ReceivingController extends Controller
                 'surat_jalan_id' => $sj->surat_jalan_id,
                 'kepala_shift_id' => $user->user_id,
                 'tanggal_konfirmasi' => now(),
-                'kondisi' => $data['kondisi'] ?? (($hasDiff ? 'selisih' : 'baik') . ($notes === [] ? '' : ': ' . implode('; ', $notes))),
+                'kondisi' => $data['kondisi'] ?? (($hasDiff ? 'selisih' : 'baik').($notes === [] ? '' : ': '.implode('; ', $notes))),
             ]);
 
             $sj->status = 'selesai';
             $sj->save();
 
-            // Draft restock yang semua surat jalannya sudah diterima ditandai selesai,
+            // Draft restock yang seluruh kuantitasnya sudah terkirim dan semua surat jalannya selesai ditandai selesai,
             // supaya status di halaman Manager berubah menjadi "diterima".
             $this->completeDrafts($detailMap->pluck('detail_draft_id')->filter()->all());
             // Beri tahu DC bahwa surat jalannya sudah diterima cabang.
             $this->notifications->shipmentReceived($sj, $hasDiff);
+
             return response()->json([
                 'surat_jalan_id' => $sj->surat_jalan_id,
                 'no' => sprintf('#SJ-%03d', $sj->surat_jalan_id),
@@ -208,15 +210,37 @@ class ReceivingController extends Controller
             ->unique();
 
         foreach ($draftIds as $draftId) {
+            $draftDetails = DetailDraftInstruksi::query()
+                ->where('draft_id', $draftId)
+                ->get(['detail_draft_id', 'qty_diminta']);
+
+            if ($draftDetails->isEmpty()) {
+                continue;
+            }
+
+            $allDetailDraftIds = $draftDetails->pluck('detail_draft_id')->all();
+
             $stillOpen = SuratJalan::query()
-                ->where('status', '!=', 'selesai')
-                ->whereHas('detail', fn ($q) => $q->whereIn(
-                    'detail_draft_id',
-                    DetailDraftInstruksi::query()->where('draft_id', $draftId)->select('detail_draft_id')
-                ))
+                ->whereIn('status', ['disiapkan', 'dikirim'])
+                ->whereHas('detail', fn ($q) => $q->whereIn('detail_draft_id', $allDetailDraftIds))
                 ->exists();
 
-            if (! $stillOpen) {
+            if ($stillOpen) {
+                continue;
+            }
+
+            $sentByDetail = DetailSuratJalan::query()
+                ->whereIn('detail_draft_id', $allDetailDraftIds)
+                ->whereHas('suratJalan', fn ($q) => $q->where('status', '!=', 'dibatalkan'))
+                ->selectRaw('detail_draft_id, SUM(qty_dikirim) AS total_dikirim')
+                ->groupBy('detail_draft_id')
+                ->pluck('total_dikirim', 'detail_draft_id');
+
+            $allFulfilled = $draftDetails->every(
+                fn ($detail): bool => (float) ($sentByDetail[$detail->detail_draft_id] ?? 0) >= (float) $detail->qty_diminta - 0.0001
+            );
+
+            if ($allFulfilled) {
                 DraftInstruksi::query()
                     ->where('draft_id', $draftId)
                     ->where('status', 'diproses')
@@ -225,39 +249,14 @@ class ReceivingController extends Controller
         }
     }
 
-    /**
-     * Catatan per bahan dibaca kembali dari konfirmasi_penerimaan.kondisi
-     * (format: "selisih: Nama Bahan: catatan; Bahan Lain: catatan").
-     *
-     * @return array<string, string>
-     */
-    private function notesFromKondisi(?string $kondisi): array
-    {
-        if ($kondisi === null || ! preg_match('/^(?:selisih|baik): (.+)$/su', $kondisi, $m)) {
-            return [];
-        }
-
-        $notes = [];
-
-        foreach (explode('; ', $m[1]) as $part) {
-            $pair = explode(': ', $part, 2);
-
-            if (count($pair) === 2) {
-                $notes[trim($pair[0])] = trim($pair[1]);
-            }
-        }
-
-        return $notes;
-    }
-
     private function format(SuratJalan $sj): array
     {
-        $notes = $this->notesFromKondisi($sj->konfirmasi?->kondisi);
+        $notes = KonfirmasiPenerimaan::parseItemNotes($sj->konfirmasi?->kondisi);
 
         $items = $sj->detail->map(fn ($d) => [
             'item' => (string) $d->bahan_id,
-            'sent' => (int) $d->qty_dikirim,
-            'received' => $d->qty_diterima === null ? null : (int) $d->qty_diterima,
+            'sent' => (float) $d->qty_dikirim,
+            'received' => $d->qty_diterima === null ? null : (float) $d->qty_diterima,
             // Harus string (bukan null): view memanggil line.note.trim().
             'note' => $notes[$d->bahan?->nama_bahan ?? ''] ?? '',
         ])->values()->all();

@@ -7,6 +7,7 @@ use App\Models\BahanBaku;
 use App\Models\Cabang;
 use App\Models\DetailSuratJalan;
 use App\Models\DraftInstruksi;
+use App\Models\KonfirmasiPenerimaan;
 use App\Models\StockMovement;
 use App\Models\StokDc;
 use App\Models\SuratJalan;
@@ -43,7 +44,7 @@ class ShipmentController extends Controller
                 'name' => $b->nama_bahan,
                 'category' => $b->kategori,
                 'pack' => $b->nama_kemasan,
-                'size' => (float) ($b->isi_per_kemasan ?? 1),
+                'size' => ($isi = (float) ($b->isi_per_kemasan ?? 0)) > 0 ? $isi : 1.0,
                 'unit' => $b->satuan,
                 'price' => (float) $b->harga_beli,
             ]])
@@ -139,7 +140,7 @@ class ShipmentController extends Controller
                 ->lockForUpdate()
                 ->firstOrFail();
 
-            if (!in_array(
+            if (! in_array(
                 $draft->status,
                 ['disetujui', 'diproses'],
                 true
@@ -177,7 +178,23 @@ class ShipmentController extends Controller
                 ->groupBy('detail_draft_id')
                 ->pluck('total_dikirim', 'detail_draft_id');
 
+            $requestedBahanIds = $requestedItems
+                ->pluck('bahan_id')
+                ->map(fn ($id): int => (int) $id)
+                ->unique()
+                ->values()
+                ->all();
+
+            $stockMap = StokDc::query()
+                ->where('dc_id', $user->dc_id)
+                ->whereIn('bahan_id', $requestedBahanIds)
+                ->orderBy('bahan_id')
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('bahan_id');
+
             $validatedLines = [];
+            $sentByDetailThisRequest = [];
 
             foreach ($requestedItems as $item) {
                 $detailDraft = $draftDetails->get(
@@ -185,7 +202,7 @@ class ShipmentController extends Controller
                 );
 
                 if (
-                    !$detailDraft ||
+                    ! $detailDraft ||
                     (int) $detailDraft->bahan_id !== (int) $item['bahan_id']
                 ) {
                     throw ValidationException::withMessages([
@@ -219,14 +236,9 @@ class ShipmentController extends Controller
                     $partialShipment = true;
                 }
 
-                // Kunci stok DC untuk mencegah pengurangan bersamaan.
-                $stock = StokDc::query()
-                    ->where('dc_id', $user->dc_id)
-                    ->where('bahan_id', $item['bahan_id'])
-                    ->lockForUpdate()
-                    ->first();
+                $stock = $stockMap->get((int) $item['bahan_id']);
 
-                if (!$stock) {
+                if (! $stock) {
                     throw ValidationException::withMessages([
                         'items' => "Stok DC untuk bahan ID {$item['bahan_id']} tidak ditemukan.",
                     ]);
@@ -246,6 +258,9 @@ class ShipmentController extends Controller
                     'qty' => $quantity,
                     'stock' => $stock,
                 ];
+
+                $sentByDetailThisRequest[$detailDraft->detail_draft_id] =
+                    ($sentByDetailThisRequest[$detailDraft->detail_draft_id] ?? 0.0) + $quantity;
             }
 
             // Hitung sisa seluruh detail setelah pengiriman ini.
@@ -256,9 +271,7 @@ class ShipmentController extends Controller
                     $previouslySent[$detailDraftId] ?? 0
                 );
 
-                $currentSent = collect($validatedLines)
-                    ->where('detail_draft_id', $detailDraftId)
-                    ->sum('qty');
+                $currentSent = (float) ($sentByDetailThisRequest[$detailDraftId] ?? 0.0);
 
                 $remaining = max(
                     0,
@@ -319,18 +332,12 @@ class ShipmentController extends Controller
                     'jumlah' => $line['qty'],
                     'referensi_id' => $sj->surat_jalan_id,
                     'tanggal' => now(),
-                    'keterangan' => 'Pengiriman melalui Surat Jalan #' .
+                    'keterangan' => 'Pengiriman melalui Surat Jalan #'.
                         sprintf('%03d', $sj->surat_jalan_id),
                 ]);
             }
 
-            $allFulfilled = collect($remainingAfterThisShipment)
-                ->every(fn ($remaining) => $remaining <= 0);
-
-            $draft->status = $allFulfilled
-                ? 'selesai'
-                : 'diproses';
-
+            $draft->status = 'diproses';
             $draft->save();
 
             return [
@@ -430,6 +437,7 @@ class ShipmentController extends Controller
 
             // Ambil dan kunci seluruh detail Surat Jalan.
             $details = DetailSuratJalan::query()
+                ->with('detailDraft')
                 ->where('surat_jalan_id', $sj->surat_jalan_id)
                 ->orderBy('bahan_id')
                 ->lockForUpdate()
@@ -474,15 +482,19 @@ class ShipmentController extends Controller
                     fn ($line) => (float) $line->qty_dikirim
                 ));
 
+            $stockMap = StokDc::query()
+                ->where('dc_id', $user->dc_id)
+                ->whereIn('bahan_id', $quantities->keys()->all())
+                ->orderBy('bahan_id')
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('bahan_id');
+
             foreach ($quantities as $bahanId => $quantity) {
 
-                $stock = StokDc::query()
-                    ->where('dc_id', $user->dc_id)
-                    ->where('bahan_id', $bahanId)
-                    ->lockForUpdate()
-                    ->first();
+                $stock = $stockMap->get($bahanId);
 
-                if (!$stock) {
+                if (! $stock) {
                     throw ValidationException::withMessages([
                         'stock' => "Data stok DC untuk bahan ID {$bahanId} tidak ditemukan.",
                     ]);
@@ -503,9 +515,9 @@ class ShipmentController extends Controller
                     'jumlah' => $quantity,
                     'referensi_id' => $sj->surat_jalan_id,
                     'tanggal' => now(),
-                    'keterangan' => 'Pembatalan Surat Jalan #' .
-                        sprintf('%03d', $sj->surat_jalan_id) .
-                        '. Alasan: ' . $data['alasan'],
+                    'keterangan' => 'Pembatalan Surat Jalan #'.
+                        sprintf('%03d', $sj->surat_jalan_id).
+                        '. Alasan: '.$data['alasan'],
                 ]);
             }
 
@@ -514,8 +526,8 @@ class ShipmentController extends Controller
             $sj->save();
 
             // Hitung ulang pemenuhan draft setelah Surat Jalan dibatalkan.
-            $draftDetailIds = $draft->detail()
-                ->pluck('detail_draft_id');
+            $draftDetails = $draft->detail()->get();
+            $draftDetailIds = $draftDetails->pluck('detail_draft_id');
 
             $sentTotals = DetailSuratJalan::query()
                 ->whereIn('detail_draft_id', $draftDetailIds)
@@ -527,8 +539,6 @@ class ShipmentController extends Controller
                 ->selectRaw('SUM(qty_dikirim) AS total_dikirim')
                 ->groupBy('detail_draft_id')
                 ->pluck('total_dikirim', 'detail_draft_id');
-
-            $draftDetails = $draft->detail()->get();
 
             $anySent = false;
             $allFulfilled = true;
@@ -546,10 +556,15 @@ class ShipmentController extends Controller
                 }
             }
 
-            if (!$anySent) {
+            if (! $anySent) {
                 $draft->status = 'disetujui';
             } elseif ($allFulfilled) {
-                $draft->status = 'selesai';
+                $stillOpen = SuratJalan::query()
+                    ->where('surat_jalan_id', '!=', $sj->surat_jalan_id)
+                    ->whereIn('status', ['disiapkan', 'dikirim'])
+                    ->whereHas('detail', fn ($q) => $q->whereIn('detail_draft_id', $draftDetailIds))
+                    ->exists();
+                $draft->status = $stillOpen ? 'diproses' : 'selesai';
             } else {
                 $draft->status = 'diproses';
             }
@@ -570,43 +585,12 @@ class ShipmentController extends Controller
         ]);
     }
 
-
-    /**
-     * Mengambil catatan per bahan dari konfirmasi penerimaan.
-     *
-     * Format kondisi:
-     * "selisih: Nama Bahan: catatan; Bahan Lain: catatan"
-     *
-     * @return array<string, string>
-     */
-    private function notesFromKondisi(?string $kondisi): array
-    {
-        if (
-            $kondisi === null ||
-            !preg_match('/^(?:selisih|baik): (.+)$/su', $kondisi, $m)
-        ) {
-            return [];
-        }
-
-        $notes = [];
-
-        foreach (explode('; ', $m[1]) as $part) {
-            $pair = explode(': ', $part, 2);
-
-            if (count($pair) === 2) {
-                $notes[trim($pair[0])] = trim($pair[1]);
-            }
-        }
-
-        return $notes;
-    }
-
     /**
      * Format data Surat Jalan untuk halaman DC.
      */
     private function format(SuratJalan $sj): array
     {
-        $notes = $this->notesFromKondisi(
+        $notes = KonfirmasiPenerimaan::parseItemNotes(
             $sj->konfirmasi?->kondisi
         );
 
@@ -632,7 +616,7 @@ class ShipmentController extends Controller
             'date' => $sj->tanggal_kirim
                 ? $sj->tanggal_kirim
                     ->timezone('Asia/Jakarta')
-                    ->format('d F Y, H:i') . ' WIB'
+                    ->format('d F Y, H:i').' WIB'
                 : '-',
 
             'store' => (string) $sj->cabang_id,

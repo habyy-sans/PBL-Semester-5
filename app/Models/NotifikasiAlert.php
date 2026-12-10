@@ -19,6 +19,7 @@ class NotifikasiAlert extends Model
     protected function casts(): array
     {
         return [
+            'status_baca' => 'boolean',
             'tanggal' => 'datetime',
         ];
     }

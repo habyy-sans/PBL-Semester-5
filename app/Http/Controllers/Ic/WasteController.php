@@ -1,14 +1,15 @@
 <?php
 
 namespace App\Http\Controllers\Ic;
-use App\Services\NotificationService;
+
 use App\Http\Controllers\Controller;
 use App\Models\MenuProduk;
+use App\Models\NotifikasiAlert;
 use App\Models\StockMovement;
 use App\Models\StokCabang;
 use App\Models\WasteLog;
-use App\Models\NotifikasiAlert;
 use App\Services\CatalogService;
+use App\Services\NotificationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -61,7 +62,7 @@ class WasteController extends Controller
      * Dikirim sebagai LIST dengan field `id` (menu_id, string). Menu yang belum
      * punya resep dilewati karena tidak ada bahan yang bisa dikurangi.
      */
-    public function menus(Request $request): JsonResponse
+    public function menus(): JsonResponse
     {
         $menus = [];
 
@@ -240,12 +241,16 @@ class WasteController extends Controller
             ->limit(500)
             ->get();
 
-        $movements = StockMovement::query()
-            ->where('cabang_id', $user->cabang_id)
-            ->where('jenis_mutasi', 'waste')
-            ->whereIn('kelompok_id', $logs->pluck('kelompok_id')->filter()->unique()->values()->all())
-            ->get()
-            ->keyBy(fn ($m) => $m->kelompok_id.'|'.$m->bahan_id);
+        $kelompokIds = $logs->pluck('kelompok_id')->filter()->unique()->values()->all();
+
+        $movements = $kelompokIds === []
+            ? collect()
+            : StockMovement::query()
+                ->where('cabang_id', $user->cabang_id)
+                ->where('jenis_mutasi', 'waste')
+                ->whereIn('kelompok_id', $kelompokIds)
+                ->get()
+                ->keyBy(fn ($m) => $m->kelompok_id.'|'.$m->bahan_id);
 
         return $logs
             ->groupBy(fn (WasteLog $log) => $log->kelompok_id ?? 'x'.$log->waste_id)

@@ -8,6 +8,7 @@ use App\Services\MidtransService;
 use App\Services\OrderSettlementService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 class PaymentWebhookController extends Controller
@@ -25,8 +26,6 @@ class PaymentWebhookController extends Controller
     {
         $payload = $request->all();
 
-        Log::info('Midtrans Webhook Received', $payload);
-
         $orderId = (string) ($payload['order_id'] ?? '');
         $statusCode = (string) ($payload['status_code'] ?? '');
         $grossAmount = (string) ($payload['gross_amount'] ?? '');
@@ -35,11 +34,16 @@ class PaymentWebhookController extends Controller
         $fraudStatus = (string) ($payload['fraud_status'] ?? 'accept');
         $transactionId = (string) ($payload['transaction_id'] ?? '');
 
+        Log::info('Midtrans Webhook Received', [
+            'order_id' => $orderId,
+            'transaction_status' => $transactionStatus,
+            'status_code' => $statusCode,
+        ]);
+
         // 1. Verifikasi tanda tangan keamanan (Signature Key)
         if (! $this->midtrans->verifySignature($orderId, $statusCode, $grossAmount, $signatureKey)) {
             Log::warning('Midtrans Webhook: Invalid signature', [
                 'order_id' => $orderId,
-                'signature_key' => $signatureKey,
             ]);
 
             return response()->json([
@@ -65,6 +69,20 @@ class PaymentWebhookController extends Controller
             ], 200);
         }
 
+        // 2b. Verifikasi kesesuaian nominal transaksi
+        if (! is_numeric($grossAmount) || abs((float) $grossAmount - (float) $transaksi->total_bayar) > 0.01) {
+            Log::warning('Midtrans Webhook: Gross amount mismatch', [
+                'order_id' => $orderId,
+                'expected' => (float) $transaksi->total_bayar,
+                'received' => $grossAmount,
+            ]);
+
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Invalid gross amount',
+            ], 422);
+        }
+
         // 3. Tangani perubahan status pembayaran
         if ($transactionStatus === 'settlement' || ($transactionStatus === 'capture' && $fraudStatus === 'accept')) {
             // Pembayaran berhasil!
@@ -77,18 +95,28 @@ class PaymentWebhookController extends Controller
             ]);
         } elseif (in_array($transactionStatus, ['cancel', 'deny', 'expire'], true)) {
             // Pembayaran gagal atau kadaluarsa (hanya batalkan jika belum berhasil)
-            if ($transaksi->status !== 'berhasil') {
-                $transaksi->update([
+            DB::transaction(function () use ($transaksi, $payment, $transactionStatus, $orderId): void {
+                $lockedTx = TransaksiPenjualan::query()
+                    ->with('pembayaran')
+                    ->lockForUpdate()
+                    ->find($transaksi->transaksi_id);
+
+                if (! $lockedTx || $lockedTx->status === 'berhasil') {
+                    return;
+                }
+
+                $lockedTx->update([
                     'status' => 'batal',
-                    'alasan_batal' => 'Midtrans: status ' . $transactionStatus,
+                    'alasan_batal' => 'Midtrans: status '.$transactionStatus,
                 ]);
 
-                if ($payment) {
-                    $payment->update(['status' => 'batal']);
+                $lockedPayment = $payment ?? $lockedTx->pembayaran;
+                if ($lockedPayment) {
+                    $lockedPayment->update(['status' => 'batal']);
                 }
 
                 Log::info('Midtrans Webhook: Transaksi dibatalkan', ['order_id' => $orderId, 'status' => $transactionStatus]);
-            }
+            });
         }
 
         return response()->json([
@@ -104,28 +132,34 @@ class PaymentWebhookController extends Controller
     public function simulate(Request $request, int $transaksiId): JsonResponse
     {
         abort_if(
-            config('services.midtrans.is_production', false),
+            app()->isProduction() || config('services.midtrans.is_production', false),
             403,
             'Simulasi pembayaran tidak diizinkan pada mode produksi.'
         );
 
         $user = $request->user();
+        abort_if($user?->cabang_id === null, 403, 'Akun tidak terhubung ke cabang.');
 
         $transaksi = TransaksiPenjualan::query()
             ->with('pembayaran')
-            ->when($user?->cabang_id, fn ($q, $cabangId) => $q->where('cabang_id', $cabangId))
+            ->where('cabang_id', $user->cabang_id)
             ->where('status', 'menunggu_pembayaran')
             ->findOrFail($transaksiId);
 
         $existingGatewayTxId = (string) ($transaksi->pembayaran?->gateway_transaction_id ?? '');
 
-        if ($existingGatewayTxId !== '') {
-            $this->midtrans->simulateSandboxQris($existingGatewayTxId);
+        if ($existingGatewayTxId !== '' && ! str_starts_with($existingGatewayTxId, 'mock-')) {
+            if (! $this->midtrans->simulateSandboxQris($existingGatewayTxId)) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Simulasi QRIS ke Midtrans Sandbox gagal.',
+                ], 502);
+            }
         }
 
         $result = $this->settlement->settle(
             $transaksi,
-            $existingGatewayTxId !== '' ? null : 'sim-qris-' . time()
+            $existingGatewayTxId !== '' ? null : 'sim-qris-'.time()
         );
 
         return response()->json([

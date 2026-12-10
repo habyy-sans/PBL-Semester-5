@@ -32,7 +32,6 @@ export default function notificationBell(config) {
 
         now: Date.now(),
         pollTimer: null,
-        scrollTimer: null,
         redirecting: false,
         visibilityHandler: null,
 
@@ -221,14 +220,9 @@ export default function notificationBell(config) {
             }
         },
 
-        /* ---------- scroll (auto-hide scrollbar + muat lebih banyak) ---------- */
+        /* ---------- scroll (muat lebih banyak; auto-hide ditangani scroll-autohide.js) ---------- */
 
         onScroll(el) {
-            el.classList.add('is-scrolling');
-
-            clearTimeout(this.scrollTimer);
-            this.scrollTimer = setTimeout(() => el.classList.remove('is-scrolling'), 900);
-
             if (el.scrollTop + el.clientHeight >= el.scrollHeight - 80) {
                 this.loadMore();
             }

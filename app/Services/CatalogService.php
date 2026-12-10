@@ -5,11 +5,8 @@ namespace App\Services;
 use App\Models\BahanBaku;
 use App\Models\MenuProduk;
 
-
 /**
- * Payload katalog (items & menus) yang dikirim ke JavaScript halaman
- * Kasir. Bentuknya sama persis dengan config dummy lama supaya fungsi
- * JS (maxPortions, hpp, display, dst.) tidak perlu diubah.
+ * Payload katalog (items & menus) yang dikirim ke JavaScript halaman Kasir.
  */
 class CatalogService
 {
@@ -23,25 +20,26 @@ class CatalogService
     {
         $items = [];
 
-        BahanBaku::query()
-            ->with(['stokCabang' => fn ($query) => $cabangId !== null
-                ? $query->where('cabang_id', $cabangId)
-                : $query->whereRaw('1 = 0')])
-            ->orderBy('bahan_id')
-            ->get()
-            ->each(function (BahanBaku $bahan) use (&$items) {
-                $stok = $bahan->stokCabang->first();
+        $query = BahanBaku::query()->orderBy('bahan_id');
+
+        if ($cabangId !== null) {
+            $query->with(['stokCabang' => fn ($query) => $query->where('cabang_id', $cabangId)]);
+        }
+
+        $query->get()
+            ->each(function (BahanBaku $bahan) use (&$items, $cabangId) {
+                $stok = $cabangId !== null ? $bahan->stokCabang->first() : null;
 
                 $items[$bahan->bahan_id] = [
-                'name' => $bahan->nama_bahan,
-                'category' => $bahan->kategori,
-                'pack' => $bahan->nama_kemasan,
-                'size' => (float) $bahan->isi_per_kemasan,
-                'unit' => $bahan->satuan,
-                'min' => (float) ($stok->stok_minimum ?? 0),
-                'price' => (float) $bahan->harga_beli,
-                'stock' => (float) ($stok->jumlah_stok ?? 0),
-                'minimum_order_qty' => (int) ($bahan->minimum_order_qty ?? 1),
+                    'name' => $bahan->nama_bahan,
+                    'category' => $bahan->kategori,
+                    'pack' => $bahan->nama_kemasan,
+                    'size' => ($isi = (float) ($bahan->isi_per_kemasan ?? 0)) > 0 ? $isi : 1.0,
+                    'unit' => $bahan->satuan,
+                    'min' => (float) ($stok->stok_minimum ?? 0),
+                    'price' => (float) $bahan->harga_beli,
+                    'stock' => (float) ($stok->jumlah_stok ?? 0),
+                    'minimum_order_qty' => (int) ($bahan->minimum_order_qty ?? 1),
                 ];
             });
 
@@ -58,7 +56,10 @@ class CatalogService
         $menus = [];
 
         MenuProduk::query()
-            ->with(['kategori', 'varian.resep'])
+            ->with([
+                'kategori',
+                'varian' => fn ($q) => $q->orderBy('varian_id')->with('resep'),
+            ])
             ->orderBy('menu_id')
             ->get()
             ->each(function (MenuProduk $menu) use (&$menus) {
@@ -78,6 +79,7 @@ class CatalogService
                     'variant' => $varian?->nama_varian ?? 'Regular',
                     'category' => $menu->kategori?->nama_kategori ?? 'Lainnya',
                     'emoji' => $menu->emoji,
+                    'image' => $menu->gambar_url,
                     'price' => (float) $menu->harga_jual + (float) ($varian?->harga_tambahan ?? 0),
                     'recipe' => (object) $recipe,
                 ];

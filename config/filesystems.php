@@ -2,18 +2,15 @@
 
 return [
 
-    /*
+        /*
     |--------------------------------------------------------------------------
-    | Default Filesystem Disk
+    | Disk Gambar Menu
     |--------------------------------------------------------------------------
-    |
-    | Here you may specify the default filesystem disk that should be used
-    | by the framework. The "local" disk, as well as a variety of cloud
-    | based disks are available to your application for file storage.
-    |
+    | 'public' = simpan di komputer ini (storage/app/public).
+    | 's3'     = simpan di Supabase Storage (bucket), terlihat oleh semua anggota tim.
     */
 
-    'default' => env('FILESYSTEM_DISK', 'local'),
+    'menu_image_disk' => env('MENU_IMAGE_DISK', 'public'),
 
     /*
     |--------------------------------------------------------------------------
@@ -56,7 +53,7 @@ return [
             'url' => env('AWS_URL'),
             'endpoint' => env('AWS_ENDPOINT'),
             'use_path_style_endpoint' => env('AWS_USE_PATH_STYLE_ENDPOINT', false),
-            'throw' => false,
+            'throw' => true,
             'report' => false,
         ],
 
