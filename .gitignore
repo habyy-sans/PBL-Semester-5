@@ -26,3 +26,9 @@ _ide_helper.php
 Homestead.json
 Homestead.yaml
 Thumbs.db
+
+evidence/
+test-results/
+playwright-report/
+test-browser.png
+.env.e2e
