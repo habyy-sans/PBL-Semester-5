@@ -50,7 +50,7 @@ class UiBugfixTest extends TestCase
 
         $response->assertOk();
         $response->assertSee('<turbo-frame id="role-page"', false);
-        $response->assertSee('data-turbo-action="replace"', false);
+        $response->assertSee('data-turbo-action="advance"', false);
         $response->assertSee('data-turbo-frame="role-page"', false);
         $response->assertDontSee('<icon name="printer"', false);
         $response->assertSee('<svg', false);

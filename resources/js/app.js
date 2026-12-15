@@ -1,6 +1,7 @@
 import Alpine from 'alpinejs';
 import '@hotwired/turbo';
 import notificationBell from './notifications';
+import './custom-selects';
 import './scroll-autohide';
 
 window.Alpine = Alpine;

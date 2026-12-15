@@ -441,6 +441,23 @@
 
 .dash-table-wrap {
     overflow-x: auto;
+    max-height: 340px;
+    overflow-y: auto;
+}
+
+.dash-table-wrap .dash-table th {
+    position: sticky;
+    top: 0;
+    background: #ffffff;
+    z-index: 1;
+}
+
+.dash-period-label {
+    display: block;
+    margin-top: 2px;
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--pos-muted);
 }
 
 .dash-table {

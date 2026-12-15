@@ -164,29 +164,6 @@
     const ITEMS = @json($items);
     const MENUS = @json($menus);
 
-    const MENU_IMAGES = {
-        'Espresso': 'espresso.jpg',
-        'Americano': 'americano.jpg',
-        'Caffe Latte': 'caffe latte.jpg',
-        'Cappuccino': 'cappucino.jpg',
-        'Caramel Macchiato': 'caramel-macchiato.jpg',
-        'Vanilla Latte': 'vanilla-latte.jpg',
-        'Hazelnut Latte': 'hazelnut-latte.jpg',
-        'Mocha': 'mocca.jpg',
-        'Oat Milk Latte': 'oat-milk-latte.jpg',
-        'Es Kopi Susu': 'eskopi-susu.jpg',
-        'Chocolate': 'chocolate.jpg',
-        'Matcha': 'matcha.jpg',
-        'Croissant Butter': 'croissant.jpg',
-        'French Fries': 'french-fries.jpg',
-        'Roti Bakar Cokelat': 'roti-bakar-coklat.jpg',
-        'Roti Bakar Keju': 'roti-bakar-keju.jpg',
-        'Pisang Goreng Keju': 'pisang-goreng-keju.jpg',
-        'Nasi Goreng Kampung': 'nasi-goreng-kampung.jpg',
-        'Mie Goreng Spesial': 'mie-goreng-special.jpg',
-        'Chicken Katsu Rice': 'chicken-katsu.jpg'
-    };
-
     // STOK BERJALAN
     const stock = {};
     Object.keys(ITEMS).forEach(k => stock[k] = ITEMS[k].stock);
@@ -304,8 +281,8 @@
                 ? '<span class="pos-stock-tag out">Habis</span>'
                 : left <= 5 ? `<span class="pos-stock-tag low">Sisa ${left}</span>` : '';
 
-            const imgName = MENU_IMAGES[m.name];
-            const imgSrc = m.image || (imgName ? `/menu/${encodeURIComponent(imgName)}` : '');
+            const imgSrc = m.image || '';
+
 
             return `
             <div class="pos-product-item ${habis ? 'disabled' : ''}" data-add="${esc(id)}">
@@ -347,8 +324,7 @@
 
         $('cartListBody').innerHTML = ids.map(id => {
             const m = MENUS[id];
-            const imgName = MENU_IMAGES[m.name];
-            const imgSrc = m.image || (imgName ? `/menu/${encodeURIComponent(imgName)}` : '');
+            const imgSrc = m.image || '';
             const itemTotal = m.price * cart[id];
 
             return `

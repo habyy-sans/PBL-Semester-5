@@ -74,7 +74,6 @@ class MenuProdukController extends MasterDataController
             'type' => 'checkbox',
             'default' => true,
             'virtual' => true,
-            'createOnly' => true,
             'help' => 'Kasir POS membutuhkan minimal 1 varian agar menu dapat dipilih dan dipasangi resep.',
         ],
     ];
@@ -124,19 +123,25 @@ class MenuProdukController extends MasterDataController
         if ($record === null) {
             return [
                 'recipeIngredients' => $this->sync->ingredientCatalogPayload(),
+                'hasDefaultVariant' => false,
             ];
         }
 
         /** @var MenuProduk $record */
         $varian = $this->defaultVariant($record);
 
-        // Menu tanpa varian belum punya tempat untuk resep, jadi bagian resep tidak ditampilkan.
+        // Menu yang belum punya varian tetap melihat form yang sama seperti "Tambah":
+        // centang "Buat varian default" + bagian resep. Varian dibuat saat disimpan.
         if ($varian === null) {
-            return [];
+            return [
+                'recipeIngredients' => $this->sync->ingredientCatalogPayload(),
+                'hasDefaultVariant' => false,
+            ];
         }
 
         return [
             'recipeIngredients' => $this->sync->ingredientCatalogPayload(),
+            'hasDefaultVariant' => true,
             'recipeVariantName' => $varian->nama_varian,
             'existingRecipeRows' => $varian->resep
                 ->map(fn ($resep): array => [
@@ -178,7 +183,8 @@ class MenuProdukController extends MasterDataController
             $wantsRecipe = (bool) ($validated['buat_varian_default'] ?? false);
         } else {
             /** @var MenuProduk $record */
-            $wantsRecipe = $this->defaultVariant($record) !== null;
+            $wantsRecipe = $this->defaultVariant($record) !== null
+                || (bool) ($validated['buat_varian_default'] ?? false);
         }
 
         $validated['recipe_items'] = $wantsRecipe ? $this->validatedRecipeItems($request) : [];
@@ -259,13 +265,16 @@ class MenuProdukController extends MasterDataController
 
         $items = $validated['recipe_items'] ?? [];
 
-        if ($items !== []) {
-            /** @var MenuProduk $record */
-            $varian = $this->defaultVariant($record);
+        /** @var MenuProduk $record */
+        $varian = $this->defaultVariant($record);
 
-            if ($varian !== null) {
-                $this->sync->syncRecipeForVariant($varian, $items);
-            }
+        // Menu lama yang belum punya varian: buat "Regular" bila dicentang di form edit.
+        if ($varian === null && ($validated['buat_varian_default'] ?? false)) {
+            $varian = $this->sync->createDefaultVariantForMenu($record);
+        }
+
+        if ($items !== [] && $varian !== null) {
+            $this->sync->syncRecipeForVariant($varian, $items);
         }
     }
 

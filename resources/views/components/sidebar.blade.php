@@ -48,10 +48,7 @@
                         data-turbo-frame="role-page"
                         @if ($isActive) aria-current="page" @endif
                         @click="sidebarOpen = false"
-                    >
-                        @if (! empty($item['lucide']))
-                            <x-icon :name="$item['lucide']" size="1.05em" class="sidebar-item-icon" />
-                        @endif
+                    >                    
                         <span>{{ $item['label'] }}</span>
                     </a>
                 @endforeach
@@ -63,7 +60,7 @@
 
     <!-- LOGOUT -->
     <div class="sidebar-bottom">
-        <form method="POST" action="{{ route('logout') }}">
+        <form method="POST" action="{{ route('logout') }}"data-turbo="false">
             @csrf
 
             <button type="submit" class="logout-button">

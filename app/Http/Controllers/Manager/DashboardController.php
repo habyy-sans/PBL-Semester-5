@@ -110,29 +110,6 @@ class DashboardController extends Controller
         ]);
     }
 
-    /**
-     * Riwayat distribusi untuk Manager cabang.
-     */
-    public function distribution(Request $request): View
-    {
-        $cabangId = (int) $request->user()->cabang_id;
-
-        $shipments = SuratJalan::query()
-            ->where('cabang_id', $cabangId)
-            ->with([
-                'cabang',
-                'dc',
-                'detail.bahan',
-                'konfirmasi',
-            ])
-            ->orderByDesc('surat_jalan_id')
-            ->paginate(15);
-
-        return view('manager.distribution.index', [
-            'shipments' => $shipments,
-        ]);
-    }
-
     public function evaluateWaste(Request $request, int $alertId): JsonResponse
     {
         $alert = NotifikasiAlert::query()
@@ -168,9 +145,11 @@ class DashboardController extends Controller
     {
         return TransaksiPenjualan::query()
             ->where('cabang_id', $cabangId)
+            // Filter Hari/Minggu/Bulan/Tahun di dashboard butuh data setahun terakhir.
+            ->where('tanggal', '>=', now('Asia/Jakarta')->subDays(366)->startOfDay())
             ->with(['detail.varian', 'kasir', 'pembayaran'])
             ->orderByDesc('tanggal')
-            ->limit(300)
+            ->limit(5000)
             ->get()
             ->map(fn ($trx) => [
                 'no' => $trx->no_transaksi ?? sprintf('#TRX-%04d', $trx->transaksi_id),
@@ -193,12 +172,11 @@ class DashboardController extends Controller
                 },
                 'reason' => $trx->alasan_batal,
                 'items' => $trx->detail
-                ->filter(fn ($line) => $line->varian !== null)
-                ->map(fn ($line) => [
-                    'menu' => (string) $line->varian->menu_id,
-                    'qty' => (int) $line->qty,
-                    'subtotal' => (float) $line->subtotal,
-                ])->values()->all(),
+                    ->filter(fn ($line) => $line->varian !== null)
+                    ->map(fn ($line) => [
+                        'menu' => (string) $line->varian->menu_id,
+                        'qty' => (int) $line->qty,
+                    ])->values()->all(),
             ])
             ->values()
             ->all();

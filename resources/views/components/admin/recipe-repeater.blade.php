@@ -260,7 +260,9 @@
             this.$nextTick(() => {
                 const container = this.$el?.closest('.admin-recipe-repeater') || this.$root || document;
                 const selects = container.querySelectorAll('[data-recipe-bahan-select]');
-                selects[selects.length - 1]?.focus();
+                const lastSelect = selects[selects.length - 1];
+                const customButton = lastSelect?.closest('.kop-select-dropdown')?.querySelector('.kop-select-button');
+                (customButton || lastSelect)?.focus();
             });
         },
 
