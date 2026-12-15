@@ -151,7 +151,7 @@
 
                             <td>
                                 <div class="admin-row-actions">
-                                    <a class="admin-btn-outline admin-btn-sm" href="{{ route($routeName.'.edit', $record->getKey()) }}">Edit</a>
+                                    <a class="admin-btn-outline admin-btn-sm" href="{{ route($routeName.'.edit', $record->getKey()) }}" data-turbo="_top">Edit</a>
                                     <button
                                         class="admin-btn-ghost admin-btn-sm is-danger"
                                         type="button"

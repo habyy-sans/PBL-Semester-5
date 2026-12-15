@@ -62,6 +62,7 @@
             enctype="multipart/form-data"
             action="{{ $record ? route($routeName.'.update', $record->getKey()) : route($routeName.'.store') }}"
             data-prevent-double-submit
+            data-turbo-action="advance"
             @if ($hasOptionalRecipe)
                 x-data="{
                     ...createRecipeState({

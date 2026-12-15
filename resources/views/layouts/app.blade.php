@@ -44,7 +44,7 @@
     <x-sidebar :role="$role" />
 
     <main id="main-content" class="main-content">
-        <turbo-frame id="role-page" data-turbo-action="replace">
+        <turbo-frame id="role-page" data-turbo-action="advance">
             <x-header :role="$role" />
 
             @stack('alpine-scripts')
